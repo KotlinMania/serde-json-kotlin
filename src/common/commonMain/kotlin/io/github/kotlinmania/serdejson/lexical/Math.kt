@@ -161,7 +161,7 @@ internal fun hi64(data: List<Limb>): Pair<ULong, Boolean> =
             val r0 = data[data.size - 1]
             val r1 = data[data.size - 2]
             val (v, n) = u64ToHi642(r0, r1)
-            Pair(v, n || nonzero(data, 3))
+            Pair(v, n || nonzero(data, 2))
         }
     }
 
@@ -349,14 +349,15 @@ private object Large {
         }
         var carry = false
         for (i in y.indices) {
-            val (value, overflow) = Scalar.iadd(x[xstart + i], y[i])
-            x[xstart + i] = value
-            if (overflow) carry = true
+            val (sum, overflow) = Scalar.iadd(x[xstart + i], y[i])
+            var tmp = overflow
+            x[xstart + i] = sum
             if (carry) {
-                val t = Scalar.iadd(x[xstart + i], 1UL)
-                x[xstart + i] = t.first
-                carry = t.second
+                val (withCarry, carryOverflow) = Scalar.iadd(x[xstart + i], 1UL)
+                x[xstart + i] = withCarry
+                tmp = tmp || carryOverflow
             }
+            carry = tmp
         }
         if (carry) {
             Small.iaddImpl(x, 1UL, y.size + xstart)
@@ -379,14 +380,15 @@ private object Large {
     fun isub(x: MutableList<Limb>, y: List<Limb>) {
         var carry = false
         for (i in y.indices) {
-            val (value, overflow) = Scalar.isub(x[i], y[i])
-            x[i] = value
-            if (overflow) carry = true
+            val (diff, underflow) = Scalar.isub(x[i], y[i])
+            var tmp = underflow
+            x[i] = diff
             if (carry) {
-                val t = Scalar.isub(x[i], 1UL)
-                x[i] = t.first
-                carry = t.second
+                val (withBorrow, borrowUnderflow) = Scalar.isub(x[i], 1UL)
+                x[i] = withBorrow
+                tmp = tmp || borrowUnderflow
             }
+            carry = tmp
         }
         if (carry) {
             Small.isubImpl(x, 1UL, y.size)
@@ -507,6 +509,16 @@ internal fun Bigint.normalize() {
 /** AddAssign a small integer. */
 internal fun Bigint.iaddSmall(y: Limb) {
     Small.iadd(this.data, y)
+}
+
+/** AddAssign a big integer. */
+internal fun Bigint.iadd(y: Bigint) {
+    Large.iadd(this.data, y.data)
+}
+
+/** SubAssign a big integer. */
+internal fun Bigint.isub(y: Bigint) {
+    Large.isub(this.data, y.data)
 }
 
 /** MulAssign a small integer. */

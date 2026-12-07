@@ -78,6 +78,7 @@ class JsonParser(
     private var line: Int = 1
     private var col: Int = 0
     internal var singlePrecision: Boolean = false
+    private var valueRemainingDepth: Int = 128
     private val scratch: MutableList<Byte> = ArrayList()
 
     /** Returns the current position as (line, column). */
@@ -113,14 +114,15 @@ class JsonParser(
     /** Consumes whitespace. */
     private fun skipWhitespace() {
         while (pos < input.length) {
-            when (input[pos]) {
+            when (val c = input[pos]) {
                 ' ', '\t', '\n', '\r' -> {
-                    if (input[pos] == '\n') {
+                    pos++
+                    if (c == '\n') {
                         line++
                         col = 0
+                    } else {
+                        col++
                     }
-                    pos++
-                    col++
                 }
 
                 else -> {
@@ -155,15 +157,17 @@ class JsonParser(
     /** Returns the next character or 0 (NUL) at EOF. */
     internal fun nextCharOrNull(): Int = nextChar().let { if (it < 0) 0 else it }
 
-    /** Discards the previously peeked byte (advances one char without line tracking). */
+    /** Discards the previously peeked byte while keeping line/column tracking accurate. */
     internal fun eatChar() {
         if (pos < input.length) {
-            if (input[pos] == '\n') {
+            val c = input[pos]
+            pos++
+            if (c == '\n') {
                 line++
                 col = 0
+            } else {
+                col++
             }
-            pos++
-            col++
         }
     }
 
@@ -241,7 +245,8 @@ class JsonParser(
      * `positive` is false when a `-` was consumed.
      */
     internal fun parseInteger(positive: Boolean): DeParserNumber {
-        val next = nextCharOrNull()
+        val next = nextChar()
+        if (next < 0) (error(ErrorCode.EofWhileParsingValue)).raise()
         return when (next.toChar()) {
             '0' -> {
                 // Only one leading zero allowed.
@@ -926,70 +931,88 @@ class JsonParser(
         }
 
     private fun parseArrayValue(): Value {
-        eatChar() // consume '['
-        val list = mutableListOf<Value>()
-        if (parseWhitespace().toChar() == ']') {
-            eatChar()
-            return Value.Array(list)
+        valueRemainingDepth--
+        if (valueRemainingDepth == 0) {
+            valueRemainingDepth++
+            (peekError(ErrorCode.RecursionLimitExceeded)).raise()
         }
-        while (true) {
-            list.add(parseValue().getOrThrow())
-            when (parseWhitespace().toChar()) {
-                ',' -> {
-                    eatChar()
-                }
+        try {
+            eatChar() // consume '['
+            val list = mutableListOf<Value>()
+            if (parseWhitespace().toChar() == ']') {
+                eatChar()
+                return Value.Array(list)
+            }
+            while (true) {
+                list.add(parseValue().getOrThrow())
+                when (parseWhitespace().toChar()) {
+                    ',' -> {
+                        eatChar()
+                    }
 
-                ']' -> {
-                    eatChar()
-                    return Value.Array(list)
-                }
+                    ']' -> {
+                        eatChar()
+                        return Value.Array(list)
+                    }
 
-                else -> {
-                    if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingList)).raise()
-                    (peekError(ErrorCode.ExpectedListCommaOrEnd)).raise()
+                    else -> {
+                        if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingList)).raise()
+                        (peekError(ErrorCode.ExpectedListCommaOrEnd)).raise()
+                    }
                 }
             }
+        } finally {
+            valueRemainingDepth++
         }
     }
 
     private fun parseObjectValue(): Value {
-        eatChar() // consume '{'
-        val map =
-            io.github.kotlinmania.serdejson
-                .JsonMap()
-        if (parseWhitespace().toChar() == '}') {
-            eatChar()
-            return Value.Object(map)
+        valueRemainingDepth--
+        if (valueRemainingDepth == 0) {
+            valueRemainingDepth++
+            (peekError(ErrorCode.RecursionLimitExceeded)).raise()
         }
-        while (true) {
-            if (parseWhitespace().toChar() != '"') {
-                if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingObject)).raise()
-                (peekError(ErrorCode.KeyMustBeAString)).raise()
+        try {
+            eatChar() // consume '{'
+            val map =
+                io.github.kotlinmania.serdejson
+                    .JsonMap()
+            if (parseWhitespace().toChar() == '}') {
+                eatChar()
+                return Value.Object(map)
             }
-            eatChar() // consume '"'
-            val key = parseStr()
-            if (parseWhitespace().toChar() != ':') {
-                if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingObject)).raise()
-                (peekError(ErrorCode.ExpectedColon)).raise()
-            }
-            eatChar() // consume ':'
-            val value = parseValue().getOrThrow()
-            map.insert(key, value)
-            when (parseWhitespace().toChar()) {
-                ',' -> {
-                    eatChar()
-                }
-
-                '}' -> {
-                    eatChar()
-                    return Value.Object(map)
-                }
-
-                else -> {
+            while (true) {
+                if (parseWhitespace().toChar() != '"') {
                     if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingObject)).raise()
-                    (peekError(ErrorCode.ExpectedObjectCommaOrEnd)).raise()
+                    (peekError(ErrorCode.KeyMustBeAString)).raise()
+                }
+                eatChar() // consume '"'
+                val key = parseStr()
+                if (parseWhitespace().toChar() != ':') {
+                    if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingObject)).raise()
+                    (peekError(ErrorCode.ExpectedColon)).raise()
+                }
+                eatChar() // consume ':'
+                val value = parseValue().getOrThrow()
+                map.insert(key, value)
+                when (parseWhitespace().toChar()) {
+                    ',' -> {
+                        eatChar()
+                    }
+
+                    '}' -> {
+                        eatChar()
+                        return Value.Object(map)
+                    }
+
+                    else -> {
+                        if (pos >= input.length) (peekError(ErrorCode.EofWhileParsingObject)).raise()
+                        (peekError(ErrorCode.ExpectedObjectCommaOrEnd)).raise()
+                    }
                 }
             }
+        } finally {
+            valueRemainingDepth++
         }
     }
 
@@ -1078,30 +1101,25 @@ class JsonParser(
                         )
                     ).raise()
                 }
-                when (p.toChar()) {
-                    ',' -> {
-                        if (acceptComma) {
-                            eatChar()
-                            break
-                        }
+                val ch = p.toChar()
+                when {
+                    ch == ',' && acceptComma -> {
+                        eatChar()
+                        break
                     }
 
-                    ']' -> {
-                        if (currentFrame == '[') {
-                            eatChar()
-                            if (stack.isEmpty()) return
-                            currentFrame = stack.removeLast()
-                            acceptComma = true
-                        }
+                    ch == ']' && currentFrame == '[' -> {
+                        eatChar()
+                        if (stack.isEmpty()) return
+                        currentFrame = stack.removeLast()
+                        acceptComma = true
                     }
 
-                    '}' -> {
-                        if (currentFrame == '{') {
-                            eatChar()
-                            if (stack.isEmpty()) return
-                            currentFrame = stack.removeLast()
-                            acceptComma = true
-                        }
+                    ch == '}' && currentFrame == '{' -> {
+                        eatChar()
+                        if (stack.isEmpty()) return
+                        currentFrame = stack.removeLast()
+                        acceptComma = true
                     }
 
                     else -> {
@@ -1541,20 +1559,36 @@ class JsonDeserializer(
 
     override fun <V> deserializeF64(visitor: Visitor<V>): SerdeResult<V> = deserializeNumber(visitor)
 
+    private fun withinInteger128Range(value: String, maximum: String): Boolean {
+        val magnitude = value.removePrefix("-")
+        return magnitude.length < maximum.length || (magnitude.length == maximum.length && magnitude <= maximum)
+    }
+
     override fun <V> deserializeI128(visitor: Visitor<V>): SerdeResult<V> =
         serdeCatching {
             val peek = parser.parseWhitespace()
             if (peek < 0) (parser.peekError(ErrorCode.EofWhileParsingValue)).raise()
-            if (peek == '-'.code) {
-                parser.eatChar()
-                val buf = StringBuilder("-")
-                parser.scanInteger128(buf)
-                buf.toString()
-            } else {
-                val buf = StringBuilder()
-                parser.scanInteger128(buf)
-                buf.toString()
+            val raw =
+                if (peek == '-'.code) {
+                    parser.eatChar()
+                    val buf = StringBuilder("-")
+                    parser.scanInteger128(buf)
+                    buf.toString()
+                } else {
+                    val buf = StringBuilder()
+                    parser.scanInteger128(buf)
+                    buf.toString()
+                }
+            val maximum =
+                if (raw.startsWith('-')) {
+                    "170141183460469231731687303715884105728"
+                } else {
+                    "170141183460469231731687303715884105727"
+                }
+            if (!withinInteger128Range(raw, maximum)) {
+                (parser.error(ErrorCode.NumberOutOfRange)).raise()
             }
+            if (raw == "-0") "0" else raw
         }.flatMap { str -> visitor.visitI128(str) }
 
     override fun <V> deserializeU128(visitor: Visitor<V>): SerdeResult<V> =
@@ -1564,7 +1598,11 @@ class JsonDeserializer(
             if (peek == '-'.code) (parser.peekError(ErrorCode.NumberOutOfRange)).raise()
             val buf = StringBuilder()
             parser.scanInteger128(buf)
-            buf.toString()
+            val raw = buf.toString()
+            if (!withinInteger128Range(raw, "340282366920938463463374607431768211455")) {
+                (parser.error(ErrorCode.NumberOutOfRange)).raise()
+            }
+            raw
         }.flatMap { str -> visitor.visitU128(str) }
 
     /**
@@ -2138,15 +2176,17 @@ internal class JsonMapKey(
     override fun <V> deserializeBool(visitor: Visitor<V>): SerdeResult<V> =
         serdeCatching {
             parser.eatChar() // consume opening '"'
-            val peek = parser.nextCharOrNull()
+            val peek = parser.peekRaw()
             if (peek < 0) (parser.peekError(ErrorCode.EofWhileParsingValue)).raise()
             when (peek.toChar()) {
                 't' -> {
+                    parser.eatChar()
                     parser.parseIdent("rue\"")
                     true
                 }
 
                 'f' -> {
+                    parser.eatChar()
                     parser.parseIdent("alse\"")
                     false
                 }
@@ -2240,7 +2280,11 @@ class StreamDeserializer<T>(
 
     override fun hasNext(): Boolean {
         if (failed) return false
-        return parser.hasMore()
+        val more = parser.hasMore()
+        if (!more) {
+            offset = parser.byteOffset()
+        }
+        return more
     }
 
     override fun next(): SerdeResult<T> {

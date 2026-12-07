@@ -23,14 +23,18 @@ enum class Category {
  */
 sealed class ErrorCode {
     /** Catchall for syntax error messages. */
-    class Message(
+    data class Message(
         val msg: String,
-    ) : ErrorCode()
+    ) : ErrorCode() {
+        override fun toString(): String = msg
+    }
 
     /** Some I/O error occurred while serializing or deserializing. */
-    class Io(
+    data class Io(
         val message: String,
-    ) : ErrorCode()
+    ) : ErrorCode() {
+        override fun toString(): String = message
+    }
 
     /** EOF while parsing a list. */
     object EofWhileParsingList : ErrorCode()

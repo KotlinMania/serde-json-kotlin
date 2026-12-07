@@ -344,6 +344,7 @@ internal fun formatFinite(f: Double): String {
     if (f == Double.POSITIVE_INFINITY) return "9e999"
     if (f == Double.NEGATIVE_INFINITY) return "-9e999"
     if (f.isNaN()) return "0"
+    if (f == 0.0 && (1.0 / f) == Double.NEGATIVE_INFINITY) return "-0.0"
     val s = f.toString()
     return if (!s.contains('.') && !s.contains('e') && !s.contains('E')) {
         "$s.0"

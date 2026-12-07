@@ -3,6 +3,7 @@ package io.github.kotlinmania.serdejson
 
 import io.github.kotlinmania.serde.SerdeError
 import io.github.kotlinmania.serde.SerdeResult
+import io.github.kotlinmania.serde.serdeCatching
 import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.SerializeSeq
 import io.github.kotlinmania.serdecore.ser.SerializeStruct
@@ -576,21 +577,33 @@ open class NumberValueEmitter : io.github.kotlinmania.serdecore.ser.Serializer<V
     override fun serializeChar(v: Char): SerdeResult<Value> = SerdeResult.failure(invalidNumber())
 
     override fun serializeStr(v: String): SerdeResult<Value> {
-        val longVal = v.toLongOrNull()
-        if (longVal != null) {
-            val num = if (longVal >= 0) JsonNumber.fromU64(longVal.toULong()) else JsonNumber.fromI64(longVal)
-            return SerdeResult.success(Value.Number(num))
+        if (v.isEmpty()) return SerdeResult.failure(invalidNumber())
+        val first = v[0]
+        if (first != '-' && first !in '0'..'9') return SerdeResult.failure(invalidNumber())
+        val parser = JsonParser(v)
+        return when (
+            val parsed =
+                serdeCatching {
+                    val number =
+                        if (first == '-') {
+                            parser.eatChar()
+                            parser.parseAnyNumber(false)
+                        } else {
+                            parser.parseAnyNumber(true)
+                        }
+                    if (parser.peekRaw() >= 0) invalidNumber().raise()
+                    val num =
+                        when (number) {
+                            is DeParserNumber.U64 -> JsonNumber.fromU64(number.value)
+                            is DeParserNumber.I64 -> JsonNumber.fromI64(number.value)
+                            is DeParserNumber.F64 -> JsonNumber.fromF64(number.value) ?: invalidNumber().raise()
+                        }
+                    Value.Number(num)
+                }
+        ) {
+            is SerdeResult.Success -> parsed
+            is SerdeResult.Failure -> SerdeResult.failure(invalidNumber())
         }
-        val ulongVal = v.toULongOrNull()
-        if (ulongVal != null) {
-            return SerdeResult.success(Value.Number(JsonNumber.fromU64(ulongVal)))
-        }
-        val doubleVal = v.toDoubleOrNull()
-        if (doubleVal != null && doubleVal.isFinite()) {
-            val num = JsonNumber.fromF64(doubleVal) ?: return SerdeResult.failure(invalidNumber())
-            return SerdeResult.success(Value.Number(num))
-        }
-        return SerdeResult.failure(invalidNumber())
     }
 
     override fun serializeBytes(v: ByteArray): SerdeResult<Value> = SerdeResult.failure(invalidNumber())
