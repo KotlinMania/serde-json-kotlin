@@ -9,6 +9,7 @@ serdeKotlin = "0.1.12"
 indexmapKotlin = "0.1.6"
 numTraitsKotlin = "0.1.0"
 androidxTestRunner = "1.7.0"
+rustLang = "0.3.5"
 
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidKmp" }
@@ -23,9 +24,11 @@ serde-kotlin = { module = "io.github.kotlinmania:serde-kotlin", version.ref = "s
 indexmap-kotlin = { module = "io.github.kotlinmania:indexmap-kotlin", version.ref = "indexmapKotlin" }
 num-traits-kotlin = { module = "io.github.kotlinmania:num-traits-kotlin", version.ref = "numTraitsKotlin" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+rust-lang-kotlin = { module = "io.github.kotlinmania:rust-lang-kotlin", version.ref = "rustLang" }
 
 [bundles]
 serde-json-commonMain = [
+  "rust-lang-kotlin",
   "serde-kotlin",
   "indexmap-kotlin",
   "num-traits-kotlin",
