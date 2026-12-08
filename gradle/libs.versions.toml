@@ -1,10 +1,10 @@
 [versions]
-serialization = "1.11.0"
+serialization = "1.13.0"
 kotlin = "2.4.21"
 coroutines = "1.11.0"
 datetime = "0.8.0"
 collectionsImmutable = "0.5.2"
-androidKmp = "9.4.1"
+androidKmp = "9.5.3"
 detekt = "2.0.0-alpha.6"
 ktlint = "14.2.0"
 ktlintEngine = "1.8.0"
@@ -14,6 +14,7 @@ indexmapKotlin = "0.1.6"
 numTraitsKotlin = "0.1.0"
 
 androidxTestRunner = "1.7.0"
+rustLang = "0.3.2"
 
 [plugins]
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
@@ -37,10 +38,14 @@ indexmap-kotlin = { module = "io.github.kotlinmania:indexmap-kotlin", version.re
 num-traits-kotlin = { module = "io.github.kotlinmania:num-traits-kotlin", version.ref = "numTraitsKotlin" }
 
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+rust-lang-kotlin = { module = "io.github.kotlinmania:rust-lang-kotlin", version.ref = "rustLang" }
 
 [bundles]
 serde-json-commonMain = [
   "serde-kotlin",
   "indexmap-kotlin",
   "num-traits-kotlin",
+]
+rust-lang-commonMain = [
+  "rust-lang-kotlin",
 ]
