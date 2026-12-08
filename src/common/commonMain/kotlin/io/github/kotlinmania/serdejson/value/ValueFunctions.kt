@@ -1,6 +1,5 @@
 package io.github.kotlinmania.serdejson.value
 
-import io.github.kotlinmania.rustlang.core.num.rustFromStrRadixInt
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.serdecore.de.DeserializeOwned
 import io.github.kotlinmania.serdecore.ser.Serialize
@@ -8,10 +7,10 @@ import io.github.kotlinmania.serdejson.error.Error
 import io.github.kotlinmania.serdejson.value.ser.Serializer
 
 internal fun parseIndex(s: String): Int? {
-    if (s.asStr().startsWith('+') || (s.asStr().startsWith('0') && s.length != 1)) {
+    if (s.startsWith('+') || (s.startsWith('0') && s.length != 1)) {
         return null
     }
-    return rustFromStrRadixInt(s.asStr(), 10u).ok()
+    return (s.toIntOrNull()?.let { Result.Ok<Int, String>(it) } ?: Result.Err<Int, String>("failed to parse Int")).ok()
 }
 
 // Taking by value is more friendly to iterator adapters, option and result

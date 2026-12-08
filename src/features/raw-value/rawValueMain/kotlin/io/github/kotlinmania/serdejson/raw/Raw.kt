@@ -161,7 +161,7 @@ public open class RawValue internal constructor(
 
     public open fun clone(): RawValue = RawValue(this.json).toOwned()
 
-    public open fun toOwned(): RawValue = RawValue.fromOwned(RustAllocString.from(this.json).intoBoxedStr().asStr())
+    public open fun toOwned(): RawValue = RawValue.fromOwned(RustAllocString.from(this.json).intoBoxedStr())
 
     public open fun fmt(formatter: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { DebugTuple(formatter, "RawValue").field("${this.json}").finish(); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
@@ -201,7 +201,7 @@ public open class RawValue internal constructor(
      * return RustResult.Ok(Unit)
      * ```
      */
-    public open fun get(): String = this.json.asStr()
+    public open fun get(): String = this.json
 
     public open fun <S> serialize(serializer: S): Result<Ok, Error> where S : Serializer {
         var s =
@@ -230,67 +230,67 @@ public open class RawValue internal constructor(
 
     public open fun intoDeserializer(): RawValue = this
 
-    public open fun <V> deserializeAny(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeAny(visitor)
+    public open fun <V> deserializeAny(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeAny(visitor)
 
-    public open fun <V> deserializeBool(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeBool(visitor)
+    public open fun <V> deserializeBool(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeBool(visitor)
 
-    public open fun <V> deserializeI8(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeI8(visitor)
+    public open fun <V> deserializeI8(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeI8(visitor)
 
-    public open fun <V> deserializeI16(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeI16(visitor)
+    public open fun <V> deserializeI16(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeI16(visitor)
 
-    public open fun <V> deserializeI32(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeI32(visitor)
+    public open fun <V> deserializeI32(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeI32(visitor)
 
-    public open fun <V> deserializeI64(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeI64(visitor)
+    public open fun <V> deserializeI64(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeI64(visitor)
 
-    public open fun <V> deserializeI128(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeI128(visitor)
+    public open fun <V> deserializeI128(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeI128(visitor)
 
-    public open fun <V> deserializeU8(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeU8(visitor)
+    public open fun <V> deserializeU8(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeU8(visitor)
 
-    public open fun <V> deserializeU16(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeU16(visitor)
+    public open fun <V> deserializeU16(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeU16(visitor)
 
-    public open fun <V> deserializeU32(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeU32(visitor)
+    public open fun <V> deserializeU32(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeU32(visitor)
 
-    public open fun <V> deserializeU64(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeU64(visitor)
+    public open fun <V> deserializeU64(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeU64(visitor)
 
-    public open fun <V> deserializeU128(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeU128(visitor)
+    public open fun <V> deserializeU128(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeU128(visitor)
 
-    public open fun <V> deserializeF32(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeF32(visitor)
+    public open fun <V> deserializeF32(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeF32(visitor)
 
-    public open fun <V> deserializeF64(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeF64(visitor)
+    public open fun <V> deserializeF64(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeF64(visitor)
 
-    public open fun <V> deserializeChar(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeChar(visitor)
+    public open fun <V> deserializeChar(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeChar(visitor)
 
-    public open fun <V> deserializeStr(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeStr(visitor)
+    public open fun <V> deserializeStr(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeStr(visitor)
 
-    public open fun <V> deserializeString(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeString(visitor)
+    public open fun <V> deserializeString(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeString(visitor)
 
-    public open fun <V> deserializeBytes(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeBytes(visitor)
+    public open fun <V> deserializeBytes(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeBytes(visitor)
 
-    public open fun <V> deserializeByteBuf(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeByteBuf(visitor)
+    public open fun <V> deserializeByteBuf(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeByteBuf(visitor)
 
-    public open fun <V> deserializeOption(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeOption(visitor)
+    public open fun <V> deserializeOption(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeOption(visitor)
 
-    public open fun <V> deserializeUnit(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeUnit(visitor)
+    public open fun <V> deserializeUnit(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeUnit(visitor)
 
-    public open fun <V> deserializeUnitStruct(name: String, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeUnitStruct(name, visitor)
+    public open fun <V> deserializeUnitStruct(name: String, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeUnitStruct(name, visitor)
 
-    public open fun <V> deserializeNewtypeStruct(name: String, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeNewtypeStruct(name, visitor)
+    public open fun <V> deserializeNewtypeStruct(name: String, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeNewtypeStruct(name, visitor)
 
-    public open fun <V> deserializeSeq(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeSeq(visitor)
+    public open fun <V> deserializeSeq(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeSeq(visitor)
 
-    public open fun <V> deserializeTuple(len: Int, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeTuple(len, visitor)
+    public open fun <V> deserializeTuple(len: Int, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeTuple(len, visitor)
 
-    public open fun <V> deserializeTupleStruct(name: String, len: Int, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeTupleStruct(name, len, visitor)
+    public open fun <V> deserializeTupleStruct(name: String, len: Int, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeTupleStruct(name, len, visitor)
 
-    public open fun <V> deserializeMap(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeMap(visitor)
+    public open fun <V> deserializeMap(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeMap(visitor)
 
-    public open fun <V> deserializeStruct(name: String, fields: List<String>, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeStruct(name, fields, visitor)
+    public open fun <V> deserializeStruct(name: String, fields: List<String>, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeStruct(name, fields, visitor)
 
-    public open fun <V> deserializeEnum(name: String, variants: List<String>, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeEnum(name, variants, visitor)
+    public open fun <V> deserializeEnum(name: String, variants: List<String>, visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeEnum(name, variants, visitor)
 
-    public open fun <V> deserializeIdentifier(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeIdentifier(visitor)
+    public open fun <V> deserializeIdentifier(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeIdentifier(visitor)
 
-    public open fun <V> deserializeIgnoredAny(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json.asStr()).deserializeIgnoredAny(visitor)
+    public open fun <V> deserializeIgnoredAny(visitor: V): Result<Value, Error> where V : Visitor = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.json).deserializeIgnoredAny(visitor)
 
     public companion object {
         public operator fun invoke(json: String, fieldLayout: TypeLayout<String> = UnresolvedTypeLayout()): RawValue = RawValue(json, fieldLayout)
@@ -301,7 +301,7 @@ public open class RawValue internal constructor(
 
         public fun fromOwned(json: String): RawValue = transmuteWithLayouts<String, RawValue>(json, UnresolvedTypeLayout<String>(), UnresolvedTypeLayout<RawValue>())
 
-        public fun intoOwned(rawValue: RawValue): String = (transmuteWithLayouts<RawValue, String>(rawValue, UnresolvedTypeLayout<RawValue>(), UnresolvedTypeLayout<String>())).asStr()
+        public fun intoOwned(rawValue: RawValue): String = transmuteWithLayouts<RawValue, String>(rawValue, UnresolvedTypeLayout<RawValue>(), UnresolvedTypeLayout<String>())
 
         public fun default(): RawValue = RawValue.NULL.toOwned()
 
@@ -345,7 +345,7 @@ public open class RawValue internal constructor(
             if (borrowed.json.length < json.len()) {
                 return Result.Ok<RawValue, Error>(borrowed.toOwned())
             }
-            return Result.Ok<RawValue, Error>(RawValue.fromOwned(json.intoBoxedStr().asStr()))
+            return Result.Ok<RawValue, Error>(RawValue.fromOwned(json.intoBoxedStr()))
         }
 
         public fun <D> deserialize(deserializer: D): Result<RawValue, Error> where D : Deserializer {
@@ -375,7 +375,7 @@ public open class RawValue internal constructor(
     }
 }
 
-public fun String.Companion.from(rawValue: RawValue): String = RawValue.intoOwned(rawValue).asStr()
+public fun String.Companion.from(rawValue: RawValue): String = RawValue.intoOwned(rawValue)
 
 /**
  * Convert a `T` into a boxed `RawValue`.
@@ -425,7 +425,7 @@ public fun <T> toRawValue(value: T): Result<RawValue, Error> where T : Serialize
                 return Result.Result.Err(err)
             } }
         }
-    return Result.Ok<RawValue, Error>(RawValue.fromOwned(jsonString.intoBoxedStr().asStr()))
+    return Result.Ok<RawValue, Error>(RawValue.fromOwned(jsonString.intoBoxedStr()))
 }
 
 public val TOKEN: String = "\$serde_json::private::RawValue"
@@ -477,7 +477,7 @@ public open class ReferenceFromString : DeserializeSeed, Visitor {
 
     public open fun expecting(formatter: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { formatter.append("raw value"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
-    public open fun <E> visitBorrowedStr(s: String): Result<RawValue, E> where E : io.github.kotlinmania.serdecore.de.Error = Result.Ok<RawValue, E>(RawValue.fromBorrowed(s.asStr()))
+    public open fun <E> visitBorrowedStr(s: String): Result<RawValue, E> where E : io.github.kotlinmania.serdecore.de.Error = Result.Ok<RawValue, E>(RawValue.fromBorrowed(s))
 
     public companion object {
         public fun typeLayout(): TypeLayout<ReferenceFromString> =
@@ -501,7 +501,7 @@ public open class BoxedFromString : DeserializeSeed, Visitor {
 
     public open fun expecting(formatter: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { formatter.append("raw value"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
 
-    public open fun <E> visitStr(s: String): Result<RawValue, E> where E : io.github.kotlinmania.serdecore.de.Error = Result.Ok<RawValue, E>(RawValue.fromOwned(RustAllocString.from(s).intoBoxedStr().asStr()))
+    public open fun <E> visitStr(s: String): Result<RawValue, E> where E : io.github.kotlinmania.serdecore.de.Error = Result.Ok<RawValue, E>(RawValue.fromOwned(RustAllocString.from(s).intoBoxedStr()))
 
     public companion object {
         public fun typeLayout(): TypeLayout<BoxedFromString> =

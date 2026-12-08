@@ -11,6 +11,7 @@ import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.mem.drop
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.str.fromStr
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.serdecore.de
 import io.github.kotlinmania.serdecore.de.Deserialize
@@ -31,7 +32,6 @@ import io.github.kotlinmania.serdejson.de.deserializeNumber
 import io.github.kotlinmania.serdejson.de.deserializeStr
 import io.github.kotlinmania.serdejson.de.doDeserializeI128
 import io.github.kotlinmania.serdejson.de.doDeserializeU128
-import io.github.kotlinmania.serdejson.de.fromStr
 import io.github.kotlinmania.serdejson.de.nextKeySeed
 import io.github.kotlinmania.serdejson.de.peek
 import io.github.kotlinmania.serdejson.error.Error
@@ -65,7 +65,7 @@ public fun <D> deserializeValue(deserializer: D): Result<Value, Error> where D :
 
         public open fun <E> visitF64(value: Double): Result<Value, E> = Result.Ok<Value, E>((Number.fromF64(value)?.let({ Value.Number(it) }) ?: Value.Null))
 
-        public open fun <E> visitStr(value: String): Result<Value, E> where E : io.github.kotlinmania.serdecore.de.Error = this.visitString(RustAllocString.from(value.asStr()))
+        public open fun <E> visitStr(value: String): Result<Value, E> where E : io.github.kotlinmania.serdecore.de.Error = this.visitString(RustAllocString.from(value))
 
         public open fun <E> visitString(value: RustAllocString): Result<Value, E> = Result.Ok<Value, E>(Value.String(value))
 
@@ -158,9 +158,9 @@ public fun <D> deserializeValue(deserializer: D): Result<Value, Error> where D :
     return deserializer.deserializeAny(ValueVisitor())
 }
 
-public fun fromStrValue(s: String): Result<Value, Error> = io.github.kotlinmania.serdejson.de.fromStr(s.asStr())
+public fun fromStrValue(s: String): Result<Value, Error> = io.github.kotlinmania.serdejson.de.fromStr(s)
 
-public fun fromStrMapStringValue(s: String): Result<Map<RustAllocString, Value>, Error> = io.github.kotlinmania.serdejson.de.fromStr(s.asStr())
+public fun fromStrMapStringValue(s: String): Result<Map<RustAllocString, Value>, Error> = io.github.kotlinmania.serdejson.de.fromStr(s)
 
 internal fun <V> visitArray(array: Vec<Value, Global>, visitor: V): Result<Value, Error> where V : Visitor {
     val len = array.len()
@@ -903,10 +903,10 @@ public open class MapRefDeserializer(
 public open class MapKeyDeserializer(
     public var key: String,
 ) : io.github.kotlinmania.serdecore.Deserializer {
-    public open fun <V> deserializeAny(visitor: V): Result<Value, Error> where V : Visitor = BorrowedCowStrDeserializer.new(this.key.asStr()).deserializeAny(visitor)
+    public open fun <V> deserializeAny(visitor: V): Result<Value, Error> where V : Visitor = BorrowedCowStrDeserializer.new(this.key).deserializeAny(visitor)
 
     public open fun <V> deserializeI8(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -947,7 +947,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeI16(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -988,7 +988,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeI32(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1029,7 +1029,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeI64(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1070,7 +1070,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeU8(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1111,7 +1111,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeU16(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1152,7 +1152,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeU32(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1193,7 +1193,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeU64(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1234,7 +1234,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeF32(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1275,7 +1275,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeF64(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1316,7 +1316,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeI128(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1357,7 +1357,7 @@ public open class MapKeyDeserializer(
     }
 
     public open fun <V> deserializeU128(visitor: V): Result<Value, Error> where V : Visitor {
-        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key.asStr())
+        val de = io.github.kotlinmania.serdejson.de.Deserializer.fromStr(this.key)
         when (run {
             val matchVal = de.peek()
             when (matchVal) { is Result.Ok -> {
@@ -1669,7 +1669,7 @@ public open class BorrowedCowStrDeserializer(
     }
 
     public companion object {
-        public fun new(value: String): BorrowedCowStrDeserializer = BorrowedCowStrDeserializer(value = value.asStr())
+        public fun new(value: String): BorrowedCowStrDeserializer = BorrowedCowStrDeserializer(value = value)
     }
 }
 

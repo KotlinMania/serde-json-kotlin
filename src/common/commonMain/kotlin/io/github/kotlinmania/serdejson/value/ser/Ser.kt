@@ -14,6 +14,8 @@ import io.github.kotlinmania.serdecore.ser.SerializeSeq
 import io.github.kotlinmania.serdecore.ser.SerializeStruct
 import io.github.kotlinmania.serdecore.ser.SerializeTuple
 import io.github.kotlinmania.serdecore.ser.SerializeTupleStruct
+import io.github.kotlinmania.serdecore.ser.end
+import io.github.kotlinmania.serdecore.ser.serializeElement
 import io.github.kotlinmania.serdejson.error.Error
 import io.github.kotlinmania.serdejson.error.ErrorCode
 import io.github.kotlinmania.serdejson.error.Result
@@ -61,7 +63,7 @@ public fun <S> Value.serialize(serializer: S): RustResult<Ok, Error> where S : i
                         value
                     }; is RustResult.Err -> {
                         val err = matchVal.errValue()
-                        return Result.Result.Err(err)
+                        return result.Result.Err(err)
                     } }
                 }
             for ((k, v1) in m) {
@@ -72,7 +74,7 @@ public fun <S> Value.serialize(serializer: S): RustResult<Ok, Error> where S : i
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal1.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }
             }
@@ -147,20 +149,20 @@ public open class Serializer : io.github.kotlinmania.serdecore.Serializer {
 
     public open fun serializeUnitStruct(name: String): Result<Value> = this.serializeUnit()
 
-    public open fun serializeUnitVariant(name: String, variantIndex: UInt, variant: String): Result<Value> = this.serializeStr(variant.asStr())
+    public open fun serializeUnitVariant(name: String, variantIndex: UInt, variant: String): Result<Value> = this.serializeStr(variant)
 
     public open fun <T> serializeNewtypeStruct(name: String, value: T): Result<Value> where T : Serialize = value.serialize(this)
 
     public open fun <T> serializeNewtypeVariant(name: String, variantIndex: UInt, variant: String, value: T): Result<Value> where T : Serialize {
         val values = Map.new()
-        values.put(RustAllocString.from(variant.asStr()), run {
+        values.put(RustAllocString.from(variant), run {
             val matchVal = toValue(value)
             when (matchVal) { is RustResult.Ok -> {
                 val value1 = matchVal.okValue()
                 value1
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         })
         return RustResult.Ok<Value, Error>(Value.Object(values))
@@ -176,7 +178,7 @@ public open class Serializer : io.github.kotlinmania.serdecore.Serializer {
 
     public open fun serializeTupleStruct(name: String, len: Int): Result<SerializeVec> = this.serializeSeq(len)
 
-    public open fun serializeTupleVariant(name: String, variantIndex: UInt, variant: String, len: Int): Result<SerializeTupleVariant> = RustResult.Ok<SerializeTupleVariant, Error>(SerializeTupleVariant(name = RustAllocString.from(variant.asStr()), vec = Vec.withCapacity(len)))
+    public open fun serializeTupleVariant(name: String, variantIndex: UInt, variant: String, len: Int): Result<SerializeTupleVariant> = RustResult.Ok<SerializeTupleVariant, Error>(SerializeTupleVariant(name = RustAllocString.from(variant), vec = Vec.withCapacity(len)))
 
     public open fun serializeMap(len: Int?): Result<SerializeMap> = RustResult.Ok<SerializeMap, Error>(SerializeMap.Map(map = Map.withCapacity((len ?: 0)), nextKey = null))
 
@@ -186,7 +188,7 @@ public open class Serializer : io.github.kotlinmania.serdecore.Serializer {
             else -> this.serializeMap(len)
         }
 
-    public open fun serializeStructVariant(name: String, variantIndex: UInt, variant: String, len: Int): Result<SerializeStructVariant> = RustResult.Ok<SerializeStructVariant, Error>(SerializeStructVariant(name = RustAllocString.from(variant.asStr()), map = Map.new()))
+    public open fun serializeStructVariant(name: String, variantIndex: UInt, variant: String, len: Int): Result<SerializeStructVariant> = RustResult.Ok<SerializeStructVariant, Error>(SerializeStructVariant(name = RustAllocString.from(variant), map = Map.new()))
 
     public open fun <T> collectStr(value: T): Result<Value> = RustResult.Ok<Value, Error>(Value.String(value.toString()))
 
@@ -207,7 +209,7 @@ public open class SerializeVec internal constructor(
                 value1
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         })
         return RustResult.Ok<Unit, Error>(Unit)
@@ -247,7 +249,7 @@ public open class SerializeTupleVariant internal constructor(
                 value1
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         })
         return RustResult.Ok<Unit, Error>(Unit)
@@ -285,12 +287,12 @@ public sealed class SerializeMap : io.github.kotlinmania.serdecore.ser.Serialize
                         value
                     }; is RustResult.Err -> {
                         val err = matchVal.errValue()
-                        return Result.Result.Err(err)
+                        return result.Result.Err(err)
                     } }
                 }
                 RustResult.Ok<Unit, Error>(Unit)
             }
-            is SerializeMap.Number -> error("unreachable")
+            is SerializeMap.Number -> kotlin.error("unreachable")
         }
     }
 
@@ -310,12 +312,12 @@ public sealed class SerializeMap : io.github.kotlinmania.serdecore.ser.Serialize
                         value1
                     }; is RustResult.Err -> {
                         val err = matchVal.errValue()
-                        return Result.Result.Err(err)
+                        return result.Result.Err(err)
                     } }
                 })
                 RustResult.Ok<Unit, Error>(Unit)
             }
-            is SerializeMap.Number -> error("unreachable")
+            is SerializeMap.Number -> kotlin.error("unreachable")
         }
     }
 
@@ -325,7 +327,7 @@ public sealed class SerializeMap : io.github.kotlinmania.serdecore.ser.Serialize
                 val map = this.map
                 RustResult.Ok<Value, Error>(Value.Object(map))
             }
-            is SerializeMap.Number -> error("unreachable")
+            is SerializeMap.Number -> kotlin.error("unreachable")
         }
 
     public open fun <T> serializeField(key: String, value: T): Result<Unit> where T : Serialize {
@@ -341,7 +343,7 @@ public sealed class SerializeMap : io.github.kotlinmania.serdecore.ser.Serialize
                             value1
                         }; is RustResult.Err -> {
                             val err = matchVal.errValue()
-                            return Result.Result.Err(err)
+                            return result.Result.Err(err)
                         } }
                     }
                     RustResult.Ok<Unit, Error>(Unit)
@@ -367,14 +369,14 @@ public open class SerializeStructVariant(
     public var map: Map<RustAllocString, Value>,
 ) : io.github.kotlinmania.serdecore.ser.SerializeStructVariant {
     public open fun <T> serializeField(key: String, value: T): Result<Unit> where T : Serialize {
-        this.map.put(RustAllocString.from(key.asStr()), run {
+        this.map.put(RustAllocString.from(key), run {
             val matchVal = toValue(value)
             when (matchVal) { is RustResult.Ok -> {
                 val value1 = matchVal.okValue()
                 value1
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         })
         return RustResult.Ok<Unit, Error>(Unit)
@@ -513,7 +515,7 @@ public open class NumberValueEmitter : io.github.kotlinmania.serdecore.ser.Seria
                     value1
                 }; is RustResult.Err -> {
                     val err = matchVal.errValue()
-                    return Result.Result.Err(err)
+                    return result.Result.Err(err)
                 } }
             }
         return RustResult.Ok<Value, Error>(Value.Number(n))

@@ -8,6 +8,7 @@ import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.serdejson.map.Map
 import io.github.kotlinmania.serdejson.map.entry
+import io.github.kotlinmania.serdejson.map.get
 import io.github.kotlinmania.serdejson.map.new
 import io.github.kotlinmania.serdejson.value.Value
 
@@ -80,16 +81,16 @@ public fun Int.indexOrInsert(v: Value): Value =
         is Value.Array -> {
             val (vec) = v
             val len = vec.len()
-            (vec.getChecked(this) ?: error("cannot access index ${this} of JSON array of length $len"))
+            (vec.getChecked(this) ?: kotlin.error("cannot access index ${this} of JSON array of length $len"))
         }
-        else -> error("cannot access index ${this} of JSON ${Type(v)}")
+        else -> kotlin.error("cannot access index ${this} of JSON ${Type(v)}")
     }
 
 public fun String.indexInto(v: Value): Value? =
     when (v) {
         is Value.Object -> {
             val (map) = v
-            map.get(RustAllocString.from(this))
+            map.get(this)
         }
         else -> null
     }
@@ -113,7 +114,7 @@ public fun String.indexOrInsert(v: Value): Value {
             val (map) = v1
             map.entry(RustAllocString.from(this)).orInsert(Value.Null)
         }
-        else -> error("cannot access key ${this} in JSON ${Type(v1)}")
+        else -> kotlin.error("cannot access key ${this} in JSON ${Type(v1)}")
     }
 }
 

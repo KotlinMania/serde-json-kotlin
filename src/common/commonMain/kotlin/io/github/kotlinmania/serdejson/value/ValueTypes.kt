@@ -184,7 +184,7 @@ public sealed class Value {
         }
         open class WriterFormatter(
             public var inner: StringBuilder,
-        ) : Write<WriterFormatter> {
+        ) : Write {
             public override fun write(buf: List<UByte>): io.github.kotlinmania.serdejson.error.Result<Int> {
                 // Safety: the serializer below only emits valid utf8 when using
                 // the default formatter.

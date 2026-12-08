@@ -671,7 +671,7 @@ internal fun pushWtf8Codepoint(n: UInt, scratch: Vec<UByte, Global>) {
         val ptr = scratch.asMutPtr().add(scratch.len(), PrimitiveLayouts.U8)
         val encodedLen =
             when {
-                n in 0u..0x7Fu -> error("unreachable")
+                n in 0u..0x7Fu -> kotlin.error("unreachable")
                 n in 0x80u..0x7FFu -> {
                     ptr.write(((n shr 6) and 0x1Fu).toUByte() or 0xC0u.toUByte(), PrimitiveLayouts.U8)
                     2
@@ -687,7 +687,7 @@ internal fun pushWtf8Codepoint(n: UInt, scratch: Vec<UByte, Global>) {
                     ptr.add(2, PrimitiveLayouts.U8).write(((n shr 6) and 0x3Fu).toUByte() or 0x80u.toUByte(), PrimitiveLayouts.U8)
                     4
                 }
-                else -> error("unreachable")
+                else -> kotlin.error("unreachable")
             }
         ptr.add((encodedLen - 1).toInt(), PrimitiveLayouts.U8).write((n and 0x3Fu).toUByte() or 0x80u.toUByte(), PrimitiveLayouts.U8)
         scratch.setLen(scratch.len() + encodedLen)

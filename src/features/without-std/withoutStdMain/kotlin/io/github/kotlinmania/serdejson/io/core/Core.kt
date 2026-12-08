@@ -36,9 +36,7 @@ public sealed class ErrorKind {
 // I/O errors can never occur in no-std mode. All our no-std I/O implementations
 // are infallible.
 public open class Error {
-    public open fun fmt(formatter: StringBuilder): io.github.kotlinmania.rustlang.core.result.Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> {
-        error("unreachable")
-    }
+    public open fun fmt(formatter: StringBuilder): io.github.kotlinmania.rustlang.core.result.Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = kotlin.error("unreachable")
 
     public companion object {
         public fun new(kind: ErrorKind, error: String): Error = Error()

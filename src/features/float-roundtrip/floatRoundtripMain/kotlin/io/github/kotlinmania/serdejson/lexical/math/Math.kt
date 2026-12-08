@@ -145,7 +145,7 @@ public interface Hi64<T> : AsRef<List<T>> {
      */
     public fun hi64(): Pair<ULong, Boolean> =
         when (this.asRef().len()) {
-            0 -> Pair(0, false)
+            0 -> Pair(0uL, false)
             1 -> this.hi641()
             2 -> this.hi642()
             else -> this.hi643()

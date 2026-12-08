@@ -4,6 +4,7 @@ package io.github.kotlinmania.serdejson.error
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.core.mem.get
 import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.str.fromStr
 import io.github.kotlinmania.rustlang.core.str.len
 import io.github.kotlinmania.serdecore.de.Expected
 import io.github.kotlinmania.serdecore.de.StdError
@@ -370,7 +371,7 @@ public open class JsonUnexpected(
 // around erased-serde round-tripping the error through de.Error.custom.
 internal fun makeError(msg: RustAllocString): Error {
     val (line, column) = (parseLineCol(msg) ?: Pair(0, 0))
-    return Error(err = ErrorImpl(code = ErrorCode.Message(msg.intoBoxedStr().asStr()), line = line, column = column))
+    return Error(err = ErrorImpl(code = ErrorCode.Message(msg.intoBoxedStr()), line = line, column = column))
 }
 
 internal fun parseLineCol(msg: RustAllocString): Pair<Int, Int>? {
@@ -385,16 +386,16 @@ internal fun parseLineCol(msg: RustAllocString): Pair<Int, Int>? {
     // Find start and end of line number.
     val startOfLine = startOfSuffix + (" at line ").length
     var endOfLine = startOfLine
-    while (startsWithDigit(msg[endOfLine until msg.size].asStr())) {
+    while (startsWithDigit(msg[endOfLine until msg.size])) {
         endOfLine += 1
     }
-    if (!msg[endOfLine until msg.size].asStr().startsWith(" column ")) {
+    if (!msg[endOfLine until msg.size].startsWith(" column ")) {
         return null
     }
     // Find start and end of column number.
     val startOfColumn = endOfLine + (" column ").length
     var endOfColumn = startOfColumn
-    while (startsWithDigit(msg[endOfColumn until msg.size].asStr())) {
+    while (startsWithDigit(msg[endOfColumn until msg.size])) {
         endOfColumn += 1
     }
     if (endOfColumn < msg.len()) {
@@ -403,7 +404,7 @@ internal fun parseLineCol(msg: RustAllocString): Pair<Int, Int>? {
     // Parse numbers.
     val line1 =
         run {
-            val matchVal1 = Int.fromStr(msg[startOfLine until endOfLine].asStr())
+            val matchVal1 = Int.fromStr(msg[startOfLine until endOfLine])
             when (matchVal1) { is RustResult.Ok -> {
                 val line = matchVal1.okValue()
                 line
@@ -413,7 +414,7 @@ internal fun parseLineCol(msg: RustAllocString): Pair<Int, Int>? {
         }
     val column1 =
         run {
-            val matchVal2 = Int.fromStr(msg[startOfColumn until endOfColumn].asStr())
+            val matchVal2 = Int.fromStr(msg[startOfColumn until endOfColumn])
             when (matchVal2) { is RustResult.Ok -> {
                 val column = matchVal2.okValue()
                 column

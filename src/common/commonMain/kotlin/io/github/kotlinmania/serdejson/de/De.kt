@@ -20,6 +20,8 @@ import io.github.kotlinmania.serdecore.de.DeserializeSeed
 import io.github.kotlinmania.serdecore.de.Expected
 import io.github.kotlinmania.serdecore.de.Unexpected
 import io.github.kotlinmania.serdecore.de.Visitor
+import io.github.kotlinmania.serdecore.de.deserializeSeq
+import io.github.kotlinmania.serdecore.de.deserializeStruct
 import io.github.kotlinmania.serdejson.error.Error
 import io.github.kotlinmania.serdejson.error.ErrorCode
 import io.github.kotlinmania.serdejson.error.Result
@@ -29,6 +31,7 @@ import io.github.kotlinmania.serdejson.read.Read
 import io.github.kotlinmania.serdejson.read.Reference
 import io.github.kotlinmania.serdejson.read.SliceRead
 import io.github.kotlinmania.serdejson.read.StrRead
+import io.github.kotlinmania.serdejson.value.Value
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 // Deserialize JSON data to a Rust data structure.
@@ -74,7 +77,7 @@ public open class Deserializer<R> internal constructor(
          *   - Deserializer.fromSlice
          *   - Deserializer.fromReader
          */
-        public fun <R> new(read: R): Deserializer<R> where R : Read<*> = Deserializer(read = read, scratch = Vec.new(), remainingDepth = 128u.toUByte(), disableRecursionLimit = false)
+        public fun <R> new(read: R): Deserializer<R> where R : Read = Deserializer(read = read, scratch = Vec.new(), remainingDepth = 128u.toUByte(), disableRecursionLimit = false)
     }
 }
 
@@ -86,7 +89,7 @@ public fun Deserializer.Companion.fromSlice(bytes: List<UByte>): Deserializer<Sl
 /**
  * Creates a JSON deserializer from a `String`.
  */
-public fun Deserializer.Companion.fromStr(s: String): Deserializer<StrRead> = Deserializer.new(StrRead.new(s.asStr()))
+public fun Deserializer.Companion.fromStr(s: String): Deserializer<StrRead> = Deserializer.new(StrRead.new(s))
 
 public sealed class ParserNumber {
     public data class F64(public var value: Double) : ParserNumber()
@@ -110,7 +113,7 @@ public sealed class ParserNumber {
             }
             is ParserNumber.String -> {
                 val (x3) = this
-                visitor.visitMap(NumberDeserializer(number = x3))
+                visitor.visitMap(NumberDeserializer(number = x3.into()))
             }
         }
 
@@ -137,7 +140,7 @@ public sealed class ParserNumber {
  * This allows the `Deserializer` to validate that the input stream is at the end or that it
  * only has trailing whitespace.
  */
-public fun <R : Read<*>> Deserializer<R>.end(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.end(): Result<Unit> {
     return when (run {
         val matchVal = this.parseWhitespace()
         when (matchVal) { is RustResult.Ok -> {
@@ -145,7 +148,7 @@ public fun <R : Read<*>> Deserializer<R>.end(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         null -> RustResult.Ok<Unit, Error>(Unit)
@@ -156,7 +159,7 @@ public fun <R : Read<*>> Deserializer<R>.end(): Result<Unit> {
 /**
  * Turn a JSON deserializer into an iterator over values of type T.
  */
-public fun <R : Read<*>, T> Deserializer<R>.intoIter(): StreamDeserializer<R, T> where T : Deserialize {
+public fun <R : Read, T> Deserializer<R>.intoIter(): StreamDeserializer<R, T> where T : Deserialize {
     // This cannot be an implementation of std.iter.IntoIterator because
     // we need the caller to choose what T is.
     val offset = this.read.byteOffset()
@@ -211,13 +214,13 @@ public fun <R : Read<*>, T> Deserializer<R>.intoIter(): StreamDeserializer<R, T>
  * }
  * ```
  */
-public fun <R : Read<*>> Deserializer<R>.disableRecursionLimit() {
+public fun <R : Read> Deserializer<R>.disableRecursionLimit() {
     this.disableRecursionLimit = true
 }
 
-public fun <R : Read<*>> Deserializer<R>.peek(): Result<UByte?> = this.read.peek()
+public fun <R : Read> Deserializer<R>.peek(): Result<UByte?> = this.read.peek()
 
-public fun <R : Read<*>> Deserializer<R>.peekOrNull(): Result<UByte> {
+public fun <R : Read> Deserializer<R>.peekOrNull(): Result<UByte> {
     return RustResult.Ok<UByte, Error>((run {
         val matchVal = this.peek()
         when (matchVal) { is RustResult.Ok -> {
@@ -225,18 +228,18 @@ public fun <R : Read<*>> Deserializer<R>.peekOrNull(): Result<UByte> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     } ?: 0u.toUByte()))
 }
 
-public fun <R : Read<*>> Deserializer<R>.eatChar() {
+public fun <R : Read> Deserializer<R>.eatChar() {
     this.read.discard()
 }
 
-public fun <R : Read<*>> Deserializer<R>.nextChar(): Result<UByte?> = this.read.next()
+public fun <R : Read> Deserializer<R>.nextChar(): Result<UByte?> = this.read.next()
 
-public fun <R : Read<*>> Deserializer<R>.nextCharOrNull(): Result<UByte> {
+public fun <R : Read> Deserializer<R>.nextCharOrNull(): Result<UByte> {
     return RustResult.Ok<UByte, Error>((run {
         val matchVal = this.nextChar()
         when (matchVal) { is RustResult.Ok -> {
@@ -244,7 +247,7 @@ public fun <R : Read<*>> Deserializer<R>.nextCharOrNull(): Result<UByte> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     } ?: 0u.toUByte()))
 }
@@ -252,7 +255,7 @@ public fun <R : Read<*>> Deserializer<R>.nextCharOrNull(): Result<UByte> {
 /**
  * Error caused by a byte from nextChar().
  */
-public fun <R : Read<*>> Deserializer<R>.error(reason: ErrorCode): Error {
+public fun <R : Read> Deserializer<R>.error(reason: ErrorCode): Error {
     val position = this.read.position()
     return Error.syntax(reason, position.line, position.column)
 }
@@ -260,7 +263,7 @@ public fun <R : Read<*>> Deserializer<R>.error(reason: ErrorCode): Error {
 /**
  * Error caused by a byte from peek().
  */
-public fun <R : Read<*>> Deserializer<R>.peekError(reason: ErrorCode): Error {
+public fun <R : Read> Deserializer<R>.peekError(reason: ErrorCode): Error {
     val position = this.read.peekPosition()
     return Error.syntax(reason, position.line, position.column)
 }
@@ -269,7 +272,7 @@ public fun <R : Read<*>> Deserializer<R>.peekError(reason: ErrorCode): Error {
  * Returns the first non-whitespace byte without consuming it, or `None` if
  * EOF is encountered.
  */
-public fun <R : Read<*>> Deserializer<R>.parseWhitespace(): Result<UByte?> {
+public fun <R : Read> Deserializer<R>.parseWhitespace(): Result<UByte?> {
     while (true) {
         when (val matchVal1 = run {
             val matchVal = this.peek()
@@ -278,7 +281,7 @@ public fun <R : Read<*>> Deserializer<R>.parseWhitespace(): Result<UByte?> {
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             32u.toUByte(), 10u.toUByte(), 9u.toUByte(), 13u.toUByte() -> {
@@ -292,7 +295,7 @@ public fun <R : Read<*>> Deserializer<R>.parseWhitespace(): Result<UByte?> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.peekInvalidType(exp: Expected): Error {
+public fun <R : Read> Deserializer<R>.peekInvalidType(exp: Expected): Error {
     val err6 =
         when (this.peekOrNull().unwrapOr(0u.toUByte())) {
             110u.toUByte() -> {
@@ -372,7 +375,7 @@ public fun <R : Read<*>> Deserializer<R>.peekInvalidType(exp: Expected): Error {
     return this.fixPosition(err6)
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeNumber(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeNumber(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -381,7 +384,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeNumber(visitor: V): Resul
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -403,7 +406,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeNumber(visitor: V): Resul
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }.visit(visitor)
             }
@@ -414,7 +417,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeNumber(visitor: V): Resul
                     value2
                 }; is RustResult.Err -> {
                     val err2 = matchVal3.errValue()
-                    return Result.Result.Err(err2)
+                    return result.Result.Err(err2)
                 } }
             }.visit(visitor)
             else -> RustResult.Err<Value, Error>(this.peekInvalidType(visitor))
@@ -428,7 +431,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeNumber(visitor: V): Resul
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.doDeserializeI128(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.doDeserializeI128(visitor: V): Result<Value> where V : Visitor {
     val buf = RustAllocString.new()
     run {
         val matchVal1 = run {
@@ -438,7 +441,7 @@ public fun <R : Read<*>, V> Deserializer<R>.doDeserializeI128(visitor: V): Resul
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
         when {
@@ -459,7 +462,7 @@ public fun <R : Read<*>, V> Deserializer<R>.doDeserializeI128(visitor: V): Resul
             value1
         }; is RustResult.Err -> {
             val err1 = matchVal2.errValue()
-            return Result.Result.Err(err1)
+            return result.Result.Err(err1)
         } }
     }
     val value2 =
@@ -481,7 +484,7 @@ public fun <R : Read<*>, V> Deserializer<R>.doDeserializeI128(visitor: V): Resul
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.doDeserializeU128(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.doDeserializeU128(visitor: V): Result<Value> where V : Visitor {
     run {
         val matchVal1 = run {
         val matchVal = this.parseWhitespace()
@@ -490,7 +493,7 @@ public fun <R : Read<*>, V> Deserializer<R>.doDeserializeU128(visitor: V): Resul
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
         when {
@@ -511,7 +514,7 @@ public fun <R : Read<*>, V> Deserializer<R>.doDeserializeU128(visitor: V): Resul
             value1
         }; is RustResult.Err -> {
             val err1 = matchVal2.errValue()
-            return Result.Result.Err(err1)
+            return result.Result.Err(err1)
         } }
     }
     val value2 =
@@ -533,7 +536,7 @@ public fun <R : Read<*>, V> Deserializer<R>.doDeserializeU128(visitor: V): Resul
     } }
 }
 
-public fun <R : Read<*>> Deserializer<R>.scanInteger128(buf: RustAllocString): Result<Unit> {
+public fun <R : Read> Deserializer<R>.scanInteger128(buf: RustAllocString): Result<Unit> {
     return when (val matchVal1 = run {
         val matchVal = this.nextCharOrNull()
         when (matchVal) { is RustResult.Ok -> {
@@ -541,7 +544,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger128(buf: RustAllocString): R
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         48u.toUByte() -> {
@@ -554,7 +557,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger128(buf: RustAllocString): R
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal2.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             }) {
                 in 48u.toUByte()..57u.toUByte() -> RustResult.Err<Unit, Error>(this.peekError(ErrorCode.InvalidNumber))
@@ -572,7 +575,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger128(buf: RustAllocString): R
                         value2
                     }; is RustResult.Err -> {
                         val err2 = matchVal3.errValue()
-                        return Result.Result.Err(err2)
+                        return result.Result.Err(err2)
                     } }
                 }
                 if (!(matchVal4 in 48u.toUByte()..57u.toUByte())) break
@@ -586,9 +589,9 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger128(buf: RustAllocString): R
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.fixPosition(err: Error): Error = err.fixPosition({ code -> this.error(code) })
+public fun <R : Read> Deserializer<R>.fixPosition(err: Error): Error = err.fixPosition({ code -> this.error(code) })
 
-public fun <R : Read<*>> Deserializer<R>.parseIdent(ident: List<UByte>): Result<Unit> {
+public fun <R : Read> Deserializer<R>.parseIdent(ident: List<UByte>): Result<Unit> {
     for (expected in ident) {
         when (val matchVal1 = run {
             val matchVal = this.nextChar()
@@ -597,7 +600,7 @@ public fun <R : Read<*>> Deserializer<R>.parseIdent(ident: List<UByte>): Result<
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -614,7 +617,7 @@ public fun <R : Read<*>> Deserializer<R>.parseIdent(ident: List<UByte>): Result<
     return RustResult.Ok<Unit, Error>(Unit)
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseInteger(positive: Boolean): Result<ParserNumber> {
+public fun <R : Read> Deserializer<R>.parseInteger(positive: Boolean): Result<ParserNumber> {
     val next =
         when (val matchVal1 = run {
             val matchVal = this.nextChar()
@@ -623,7 +626,7 @@ public fun <R : Read<*>> Deserializer<R>.parseInteger(positive: Boolean): Result
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -644,7 +647,7 @@ public fun <R : Read<*>> Deserializer<R>.parseInteger(positive: Boolean): Result
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal2.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             }) {
                 in 48u.toUByte()..57u.toUByte() -> RustResult.Err<ParserNumber, Error>(this.peekError(ErrorCode.InvalidNumber))
@@ -662,7 +665,7 @@ public fun <R : Read<*>> Deserializer<R>.parseInteger(positive: Boolean): Result
                         value2
                     }; is RustResult.Err -> {
                         val err2 = matchVal3.errValue()
-                        return Result.Result.Err(err2)
+                        return result.Result.Err(err2)
                     } }
                 }) {
                     in 48u.toUByte()..57u.toUByte() -> {
@@ -685,7 +688,7 @@ public fun <R : Read<*>> Deserializer<R>.parseInteger(positive: Boolean): Result
                                     value3
                                 }; is RustResult.Err -> {
                                     val err3 = matchVal6.errValue()
-                                    return Result.Result.Err(err3)
+                                    return result.Result.Err(err3)
                                 } }
                             }))
                         }
@@ -702,7 +705,7 @@ public fun <R : Read<*>> Deserializer<R>.parseInteger(positive: Boolean): Result
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseNumber(positive: Boolean, significand: ULong): Result<ParserNumber> {
+public fun <R : Read> Deserializer<R>.parseNumber(positive: Boolean, significand: ULong): Result<ParserNumber> {
     return RustResult.Ok<ParserNumber, Error>(when (run {
         val matchVal = this.peekOrNull()
         when (matchVal) { is RustResult.Ok -> {
@@ -710,7 +713,7 @@ public fun <R : Read<*>> Deserializer<R>.parseNumber(positive: Boolean, signific
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         46u.toUByte() -> ParserNumber.F64(run {
@@ -720,7 +723,7 @@ public fun <R : Read<*>> Deserializer<R>.parseNumber(positive: Boolean, signific
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal1.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         })
         101u.toUByte(), 69u.toUByte() -> ParserNumber.F64(run {
@@ -730,7 +733,7 @@ public fun <R : Read<*>> Deserializer<R>.parseNumber(positive: Boolean, signific
                 value2
             }; is RustResult.Err -> {
                 val err2 = matchVal2.errValue()
-                return Result.Result.Err(err2)
+                return result.Result.Err(err2)
             } }
         })
         else -> {
@@ -749,7 +752,7 @@ public fun <R : Read<*>> Deserializer<R>.parseNumber(positive: Boolean, signific
     })
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseDecimal(positive: Boolean, significand: ULong, exponentBeforeDecimalPoint: Int): Result<Double> {
+public fun <R : Read> Deserializer<R>.parseDecimal(positive: Boolean, significand: ULong, exponentBeforeDecimalPoint: Int): Result<Double> {
     var significand1 = significand
     this.eatChar()
     var exponentAfterDecimalPoint = 0
@@ -761,7 +764,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimal(positive: Boolean, signifi
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }
         if (!(matchVal1 in 48u.toUByte()..57u.toUByte())) break
@@ -789,7 +792,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimal(positive: Boolean, signifi
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal3.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }) {
             null -> { return RustResult.Err<Double, Error>(this.peekError(ErrorCode.EofWhileParsingValue)) }
@@ -804,7 +807,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimal(positive: Boolean, signifi
             value2
         }; is RustResult.Err -> {
             val err2 = matchVal5.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         101u.toUByte(), 69u.toUByte() -> this.parseExponent(positive, significand1, exponent1)
@@ -812,7 +815,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimal(positive: Boolean, signifi
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseExponent(positive: Boolean, significand: ULong, startingExp: Int): Result<Double> {
+public fun <R : Read> Deserializer<R>.parseExponent(positive: Boolean, significand: ULong, startingExp: Int): Result<Double> {
     this.eatChar()
     val positiveExp =
         when (run {
@@ -822,7 +825,7 @@ public fun <R : Read<*>> Deserializer<R>.parseExponent(positive: Boolean, signif
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             43u.toUByte() -> {
@@ -843,7 +846,7 @@ public fun <R : Read<*>> Deserializer<R>.parseExponent(positive: Boolean, signif
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal1.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }) {
             null -> {
@@ -873,7 +876,7 @@ public fun <R : Read<*>> Deserializer<R>.parseExponent(positive: Boolean, signif
                 value2
             }; is RustResult.Err -> {
                 val err2 = matchVal3.errValue()
-                return Result.Result.Err(err2)
+                return result.Result.Err(err2)
             } }
         }
         if (!(matchVal4 in 48u.toUByte()..57u.toUByte())) break
@@ -900,7 +903,7 @@ public fun <R : Read<*>> Deserializer<R>.parseExponent(positive: Boolean, signif
     return this.f64FromParts(positive, significand, finalExp)
 }
 
-public fun <R : Read<*>> Deserializer<R>.f64FromParts(positive: Boolean, significand: ULong, exponent: Int): Result<Double> {
+public fun <R : Read> Deserializer<R>.f64FromParts(positive: Boolean, significand: ULong, exponent: Int): Result<Double> {
     var exponent1 = exponent
     var f = significand.toDouble()
     while (true) {
@@ -936,7 +939,7 @@ public fun <R : Read<*>> Deserializer<R>.f64FromParts(positive: Boolean, signifi
     })
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseLongInteger(positive: Boolean, significand: ULong): Result<Double> {
+public fun <R : Read> Deserializer<R>.parseLongInteger(positive: Boolean, significand: ULong): Result<Double> {
     var exponent = 0
     while (true) {
         when (run {
@@ -946,7 +949,7 @@ public fun <R : Read<*>> Deserializer<R>.parseLongInteger(positive: Boolean, sig
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             in 48u.toUByte()..57u.toUByte() -> {
@@ -968,7 +971,7 @@ public fun <R : Read<*>> Deserializer<R>.parseLongInteger(positive: Boolean, sig
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseDecimalOverflow(positive: Boolean, significand: ULong, exponent: Int): Result<Double> {
+public fun <R : Read> Deserializer<R>.parseDecimalOverflow(positive: Boolean, significand: ULong, exponent: Int): Result<Double> {
     // The next multiply/add would overflow, so just ignore all further
     // digits.
     while (run {
@@ -978,7 +981,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimalOverflow(positive: Boolean,
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     } in 48u.toUByte()..57u.toUByte()) {
         this.eatChar()
@@ -990,7 +993,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimalOverflow(positive: Boolean,
             value2
         }; is RustResult.Err -> {
             val err2 = matchVal2.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         101u.toUByte(), 69u.toUByte() -> this.parseExponent(positive, significand, exponent)
@@ -1000,7 +1003,7 @@ public fun <R : Read<*>> Deserializer<R>.parseDecimalOverflow(positive: Boolean,
 
 // This cold code should not be inlined into the middle of the hot
 // exponent-parsing loop above.
-public fun <R : Read<*>> Deserializer<R>.parseExponentOverflow(positive: Boolean, zeroSignificand: Boolean, positiveExp: Boolean): Result<Double> {
+public fun <R : Read> Deserializer<R>.parseExponentOverflow(positive: Boolean, zeroSignificand: Boolean, positiveExp: Boolean): Result<Double> {
     // Error instead of +/- infinity.
     if (!zeroSignificand && positiveExp) {
         return RustResult.Err<Double, Error>(this.error(ErrorCode.NumberOutOfRange))
@@ -1012,7 +1015,7 @@ public fun <R : Read<*>> Deserializer<R>.parseExponentOverflow(positive: Boolean
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     } in 48u.toUByte()..57u.toUByte()) {
         this.eatChar()
@@ -1024,7 +1027,7 @@ public fun <R : Read<*>> Deserializer<R>.parseExponentOverflow(positive: Boolean
     })
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseAnySignedNumber(): Result<ParserNumber> {
+public fun <R : Read> Deserializer<R>.parseAnySignedNumber(): Result<ParserNumber> {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.peek()
@@ -1033,7 +1036,7 @@ public fun <R : Read<*>> Deserializer<R>.parseAnySignedNumber(): Result<ParserNu
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -1061,7 +1064,7 @@ public fun <R : Read<*>> Deserializer<R>.parseAnySignedNumber(): Result<ParserNu
                 value2
             }; is RustResult.Err -> {
                 val err1 = matchVal2.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }) {
             null -> value1
@@ -1076,9 +1079,9 @@ public fun <R : Read<*>> Deserializer<R>.parseAnySignedNumber(): Result<ParserNu
     } }
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseAnyNumber(positive: Boolean): Result<ParserNumber> = this.parseInteger(positive)
+public fun <R : Read> Deserializer<R>.parseAnyNumber(positive: Boolean): Result<ParserNumber> = this.parseInteger(positive)
 
-public fun <R : Read<*>> Deserializer<R>.scanOrEof(buf: RustAllocString): Result<UByte> {
+public fun <R : Read> Deserializer<R>.scanOrEof(buf: RustAllocString): Result<UByte> {
     return when (val matchVal1 = run {
         val matchVal = this.nextChar()
         when (matchVal) { is RustResult.Ok -> {
@@ -1086,7 +1089,7 @@ public fun <R : Read<*>> Deserializer<R>.scanOrEof(buf: RustAllocString): Result
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         null -> RustResult.Err<UByte, Error>(this.error(ErrorCode.EofWhileParsingValue))
@@ -1098,7 +1101,7 @@ public fun <R : Read<*>> Deserializer<R>.scanOrEof(buf: RustAllocString): Result
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.scanInteger(buf: RustAllocString): Result<Unit> {
+public fun <R : Read> Deserializer<R>.scanInteger(buf: RustAllocString): Result<Unit> {
     return when (run {
         val matchVal = this.scanOrEof(buf)
         when (matchVal) { is RustResult.Ok -> {
@@ -1106,7 +1109,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger(buf: RustAllocString): Resu
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         48u.toUByte() -> {
@@ -1118,7 +1121,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger(buf: RustAllocString): Resu
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal1.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             }) {
                 in 48u.toUByte()..57u.toUByte() -> RustResult.Err<Unit, Error>(this.peekError(ErrorCode.InvalidNumber))
@@ -1133,7 +1136,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger(buf: RustAllocString): Resu
                     value2
                 }; is RustResult.Err -> {
                     val err2 = matchVal2.errValue()
-                    return Result.Result.Err(err2)
+                    return result.Result.Err(err2)
                 } }
             }) {
                 in 48u.toUByte()..57u.toUByte() -> {
@@ -1150,7 +1153,7 @@ public fun <R : Read<*>> Deserializer<R>.scanInteger(buf: RustAllocString): Resu
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.scanNumber(buf: RustAllocString): Result<Unit> {
+public fun <R : Read> Deserializer<R>.scanNumber(buf: RustAllocString): Result<Unit> {
     return when (run {
         val matchVal = this.peekOrNull()
         when (matchVal) { is RustResult.Ok -> {
@@ -1158,7 +1161,7 @@ public fun <R : Read<*>> Deserializer<R>.scanNumber(buf: RustAllocString): Resul
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         46u.toUByte() -> this.scanDecimal(buf)
@@ -1167,7 +1170,7 @@ public fun <R : Read<*>> Deserializer<R>.scanNumber(buf: RustAllocString): Resul
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.scanDecimal(buf: RustAllocString): Result<Unit> {
+public fun <R : Read> Deserializer<R>.scanDecimal(buf: RustAllocString): Result<Unit> {
     this.eatChar()
     buf.push('.')
     var atLeastOneDigit = false
@@ -1179,7 +1182,7 @@ public fun <R : Read<*>> Deserializer<R>.scanDecimal(buf: RustAllocString): Resu
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }
         if (!(matchVal1 in 48u.toUByte()..57u.toUByte())) break
@@ -1196,7 +1199,7 @@ public fun <R : Read<*>> Deserializer<R>.scanDecimal(buf: RustAllocString): Resu
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal2.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }) {
             null -> { return RustResult.Err<Unit, Error>(this.peekError(ErrorCode.EofWhileParsingValue)) }
@@ -1210,7 +1213,7 @@ public fun <R : Read<*>> Deserializer<R>.scanDecimal(buf: RustAllocString): Resu
             value2
         }; is RustResult.Err -> {
             val err2 = matchVal4.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         101u.toUByte(), 69u.toUByte() -> this.scanExponent(buf)
@@ -1218,7 +1221,7 @@ public fun <R : Read<*>> Deserializer<R>.scanDecimal(buf: RustAllocString): Resu
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.scanExponent(buf: RustAllocString): Result<Unit> {
+public fun <R : Read> Deserializer<R>.scanExponent(buf: RustAllocString): Result<Unit> {
     this.eatChar()
     buf.push('e')
     when (run {
@@ -1228,7 +1231,7 @@ public fun <R : Read<*>> Deserializer<R>.scanExponent(buf: RustAllocString): Res
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         43u.toUByte() -> {
@@ -1251,7 +1254,7 @@ public fun <R : Read<*>> Deserializer<R>.scanExponent(buf: RustAllocString): Res
             value1
         }; is RustResult.Err -> {
             val err1 = matchVal1.errValue()
-            return Result.Result.Err(err1)
+            return result.Result.Err(err1)
         } }
     }) {
         in 48u.toUByte()..57u.toUByte() -> {}
@@ -1267,7 +1270,7 @@ public fun <R : Read<*>> Deserializer<R>.scanExponent(buf: RustAllocString): Res
                 value2
             }; is RustResult.Err -> {
                 val err2 = matchVal2.errValue()
-                return Result.Result.Err(err2)
+                return result.Result.Err(err2)
             } }
         }
         if (!(matchVal3 in 48u.toUByte()..57u.toUByte())) break
@@ -1278,7 +1281,7 @@ public fun <R : Read<*>> Deserializer<R>.scanExponent(buf: RustAllocString): Res
     return RustResult.Ok<Unit, Error>(Unit)
 }
 
-public fun <R : Read<*>> Deserializer<R>.parseObjectColon(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.parseObjectColon(): Result<Unit> {
     return run {
         val matchVal1 = run {
         val matchVal = this.parseWhitespace()
@@ -1287,7 +1290,7 @@ public fun <R : Read<*>> Deserializer<R>.parseObjectColon(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
         when {
@@ -1301,7 +1304,7 @@ public fun <R : Read<*>> Deserializer<R>.parseObjectColon(): Result<Unit> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.endSeq(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.endSeq(): Result<Unit> {
     return run {
         val matchVal1 = run {
         val matchVal = this.parseWhitespace()
@@ -1310,7 +1313,7 @@ public fun <R : Read<*>> Deserializer<R>.endSeq(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
         when {
@@ -1334,7 +1337,7 @@ public fun <R : Read<*>> Deserializer<R>.endSeq(): Result<Unit> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.endMap(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.endMap(): Result<Unit> {
     return run {
         val matchVal1 = run {
         val matchVal = this.parseWhitespace()
@@ -1343,7 +1346,7 @@ public fun <R : Read<*>> Deserializer<R>.endMap(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
         when {
@@ -1358,7 +1361,7 @@ public fun <R : Read<*>> Deserializer<R>.endMap(): Result<Unit> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.ignoreValue(): Result<Unit> {
     this.scratch.clear()
     var enclosing = null
     while (true) {
@@ -1370,7 +1373,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                     value
                 }; is RustResult.Err -> {
                     val err = matchVal.errValue()
-                    return Result.Result.Err(err)
+                    return result.Result.Err(err)
                 } }
             }) {
                 null -> {
@@ -1392,7 +1395,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             value1
                         }; is RustResult.Err -> {
                             val err1 = matchVal2.errValue()
-                            return Result.Result.Err(err1)
+                            return result.Result.Err(err1)
                         } }
                     }
                     null
@@ -1406,7 +1409,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             value2
                         }; is RustResult.Err -> {
                             val err2 = matchVal3.errValue()
-                            return Result.Result.Err(err2)
+                            return result.Result.Err(err2)
                         } }
                     }
                     null
@@ -1420,7 +1423,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             value3
                         }; is RustResult.Err -> {
                             val err3 = matchVal4.errValue()
-                            return Result.Result.Err(err3)
+                            return result.Result.Err(err3)
                         } }
                     }
                     null
@@ -1434,7 +1437,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             value4
                         }; is RustResult.Err -> {
                             val err4 = matchVal5.errValue()
-                            return Result.Result.Err(err4)
+                            return result.Result.Err(err4)
                         } }
                     }
                     null
@@ -1447,7 +1450,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             value5
                         }; is RustResult.Err -> {
                             val err5 = matchVal6.errValue()
-                            return Result.Result.Err(err5)
+                            return result.Result.Err(err5)
                         } }
                     }
                     null
@@ -1461,7 +1464,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             value6
                         }; is RustResult.Err -> {
                             val err6 = matchVal7.errValue()
-                            return Result.Result.Err(err6)
+                            return result.Result.Err(err6)
                         } }
                     }
                     null
@@ -1503,7 +1506,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                     value7
                 }; is RustResult.Err -> {
                     val err7 = matchVal10.errValue()
-                    return Result.Result.Err(err7)
+                    return result.Result.Err(err7)
                 } }
             }
                 when {
@@ -1518,7 +1521,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                             return RustResult.Err<Unit, Error>(this.peekError(when (frame5) {
                                 91u.toUByte() -> ErrorCode.ExpectedListCommaOrEnd
                                 123u.toUByte() -> ErrorCode.ExpectedObjectCommaOrEnd
-                                else -> error("unreachable")
+                                else -> kotlin.error("unreachable")
                             }))
                         } else {
                             break
@@ -1528,7 +1531,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                         return RustResult.Err<Unit, Error>(this.peekError(when (frame5) {
                             91u.toUByte() -> ErrorCode.EofWhileParsingList
                             123u.toUByte() -> ErrorCode.EofWhileParsingObject
-                            else -> error("unreachable")
+                            else -> kotlin.error("unreachable")
                         }))
                     }
                 }
@@ -1552,7 +1555,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                     value8
                 }; is RustResult.Err -> {
                     val err8 = matchVal13.errValue()
-                    return Result.Result.Err(err8)
+                    return result.Result.Err(err8)
                 } }
             }
                 when {
@@ -1568,7 +1571,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                     value9
                 }; is RustResult.Err -> {
                     val err9 = matchVal15.errValue()
-                    return Result.Result.Err(err9)
+                    return result.Result.Err(err9)
                 } }
             }
             run {
@@ -1579,7 +1582,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
                     value10
                 }; is RustResult.Err -> {
                     val err10 = matchVal16.errValue()
-                    return Result.Result.Err(err10)
+                    return result.Result.Err(err10)
                 } }
             }
                 when {
@@ -1593,7 +1596,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreValue(): Result<Unit> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.ignoreInteger(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.ignoreInteger(): Result<Unit> {
     when (run {
         val matchVal = this.nextCharOrNull()
         when (matchVal) { is RustResult.Ok -> {
@@ -1601,7 +1604,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreInteger(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         48u.toUByte() -> {
@@ -1613,7 +1616,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreInteger(): Result<Unit> {
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal1.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             } in 48u.toUByte()..57u.toUByte()) {
                 return RustResult.Err<Unit, Error>(this.peekError(ErrorCode.InvalidNumber))
@@ -1627,7 +1630,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreInteger(): Result<Unit> {
                     value3
                 }; is RustResult.Err -> {
                     val err3 = matchVal3.errValue()
-                    return Result.Result.Err(err3)
+                    return result.Result.Err(err3)
                 } }
             } in 48u.toUByte()..57u.toUByte()) {
                 this.eatChar()
@@ -1644,7 +1647,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreInteger(): Result<Unit> {
             value5
         }; is RustResult.Err -> {
             val err5 = matchVal5.errValue()
-            return Result.Result.Err(err5)
+            return result.Result.Err(err5)
         } }
     }) {
         46u.toUByte() -> this.ignoreDecimal()
@@ -1653,7 +1656,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreInteger(): Result<Unit> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.ignoreDecimal(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.ignoreDecimal(): Result<Unit> {
     this.eatChar()
     var atLeastOneDigit = false
     while (run {
@@ -1663,7 +1666,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreDecimal(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     } in 48u.toUByte()..57u.toUByte()) {
         this.eatChar()
@@ -1679,7 +1682,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreDecimal(): Result<Unit> {
             value2
         }; is RustResult.Err -> {
             val err2 = matchVal2.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         101u.toUByte(), 69u.toUByte() -> this.ignoreExponent()
@@ -1687,7 +1690,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreDecimal(): Result<Unit> {
     }
 }
 
-public fun <R : Read<*>> Deserializer<R>.ignoreExponent(): Result<Unit> {
+public fun <R : Read> Deserializer<R>.ignoreExponent(): Result<Unit> {
     this.eatChar()
     when (run {
         val matchVal = this.peekOrNull()
@@ -1696,7 +1699,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreExponent(): Result<Unit> {
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         43u.toUByte(), 45u.toUByte() -> this.eatChar()
@@ -1710,7 +1713,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreExponent(): Result<Unit> {
             value1
         }; is RustResult.Err -> {
             val err1 = matchVal1.errValue()
-            return Result.Result.Err(err1)
+            return result.Result.Err(err1)
         } }
     }) {
         in 48u.toUByte()..57u.toUByte() -> {}
@@ -1725,7 +1728,7 @@ public fun <R : Read<*>> Deserializer<R>.ignoreExponent(): Result<Unit> {
             value2
         }; is RustResult.Err -> {
             val err2 = matchVal2.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     } in 48u.toUByte()..57u.toUByte()) {
         this.eatChar()
@@ -1733,11 +1736,11 @@ public fun <R : Read<*>> Deserializer<R>.ignoreExponent(): Result<Unit> {
     return RustResult.Ok<Unit, Error>(Unit)
 }
 
-public fun fromStrNumber(s: String): RustResult<Number, Error> = Deserializer.fromStr(s.asStr()).parseAnySignedNumber().map(Into::into)
+public fun fromStrNumber(s: String): RustResult<Number, Error> = Deserializer.fromStr(s).parseAnySignedNumber().map(Into::into)
 
 public var POW10: DoubleArray = doubleArrayOf(1e000, 1e001, 1e002, 1e003, 1e004, 1e005, 1e006, 1e007, 1e008, 1e009, 1e010, 1e011, 1e012, 1e013, 1e014, 1e015, 1e016, 1e017, 1e018, 1e019, 1e020, 1e021, 1e022, 1e023, 1e024, 1e025, 1e026, 1e027, 1e028, 1e029, 1e030, 1e031, 1e032, 1e033, 1e034, 1e035, 1e036, 1e037, 1e038, 1e039, 1e040, 1e041, 1e042, 1e043, 1e044, 1e045, 1e046, 1e047, 1e048, 1e049, 1e050, 1e051, 1e052, 1e053, 1e054, 1e055, 1e056, 1e057, 1e058, 1e059, 1e060, 1e061, 1e062, 1e063, 1e064, 1e065, 1e066, 1e067, 1e068, 1e069, 1e070, 1e071, 1e072, 1e073, 1e074, 1e075, 1e076, 1e077, 1e078, 1e079, 1e080, 1e081, 1e082, 1e083, 1e084, 1e085, 1e086, 1e087, 1e088, 1e089, 1e090, 1e091, 1e092, 1e093, 1e094, 1e095, 1e096, 1e097, 1e098, 1e099, 1e100, 1e101, 1e102, 1e103, 1e104, 1e105, 1e106, 1e107, 1e108, 1e109, 1e110, 1e111, 1e112, 1e113, 1e114, 1e115, 1e116, 1e117, 1e118, 1e119, 1e120, 1e121, 1e122, 1e123, 1e124, 1e125, 1e126, 1e127, 1e128, 1e129, 1e130, 1e131, 1e132, 1e133, 1e134, 1e135, 1e136, 1e137, 1e138, 1e139, 1e140, 1e141, 1e142, 1e143, 1e144, 1e145, 1e146, 1e147, 1e148, 1e149, 1e150, 1e151, 1e152, 1e153, 1e154, 1e155, 1e156, 1e157, 1e158, 1e159, 1e160, 1e161, 1e162, 1e163, 1e164, 1e165, 1e166, 1e167, 1e168, 1e169, 1e170, 1e171, 1e172, 1e173, 1e174, 1e175, 1e176, 1e177, 1e178, 1e179, 1e180, 1e181, 1e182, 1e183, 1e184, 1e185, 1e186, 1e187, 1e188, 1e189, 1e190, 1e191, 1e192, 1e193, 1e194, 1e195, 1e196, 1e197, 1e198, 1e199, 1e200, 1e201, 1e202, 1e203, 1e204, 1e205, 1e206, 1e207, 1e208, 1e209, 1e210, 1e211, 1e212, 1e213, 1e214, 1e215, 1e216, 1e217, 1e218, 1e219, 1e220, 1e221, 1e222, 1e223, 1e224, 1e225, 1e226, 1e227, 1e228, 1e229, 1e230, 1e231, 1e232, 1e233, 1e234, 1e235, 1e236, 1e237, 1e238, 1e239, 1e240, 1e241, 1e242, 1e243, 1e244, 1e245, 1e246, 1e247, 1e248, 1e249, 1e250, 1e251, 1e252, 1e253, 1e254, 1e255, 1e256, 1e257, 1e258, 1e259, 1e260, 1e261, 1e262, 1e263, 1e264, 1e265, 1e266, 1e267, 1e268, 1e269, 1e270, 1e271, 1e272, 1e273, 1e274, 1e275, 1e276, 1e277, 1e278, 1e279, 1e280, 1e281, 1e282, 1e283, 1e284, 1e285, 1e286, 1e287, 1e288, 1e289, 1e290, 1e291, 1e292, 1e293, 1e294, 1e295, 1e296, 1e297, 1e298, 1e299, 1e300, 1e301, 1e302, 1e303, 1e304, 1e305, 1e306, 1e307, 1e308)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeAny(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -1746,7 +1749,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -1768,7 +1771,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }
                 visitor.visitUnit()
@@ -1782,7 +1785,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                         value2
                     }; is RustResult.Err -> {
                         val err2 = matchVal3.errValue()
-                        return Result.Result.Err(err2)
+                        return result.Result.Err(err2)
                     } }
                 }
                 visitor.visitBool(true)
@@ -1796,7 +1799,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                         value3
                     }; is RustResult.Err -> {
                         val err3 = matchVal4.errValue()
-                        return Result.Result.Err(err3)
+                        return result.Result.Err(err3)
                     } }
                 }
                 visitor.visitBool(false)
@@ -1810,7 +1813,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                         value4
                     }; is RustResult.Err -> {
                         val err4 = matchVal5.errValue()
-                        return Result.Result.Err(err4)
+                        return result.Result.Err(err4)
                     } }
                 }.visit(visitor)
             }
@@ -1821,7 +1824,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                     value5
                 }; is RustResult.Err -> {
                     val err5 = matchVal6.errValue()
-                    return Result.Result.Err(err5)
+                    return result.Result.Err(err5)
                 } }
             }.visit(visitor)
             34u.toUByte() -> {
@@ -1834,7 +1837,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
                         value6
                     }; is RustResult.Err -> {
                         val err6 = matchVal7.errValue()
-                        return Result.Result.Err(err6)
+                        return result.Result.Err(err6)
                     } }
                 }) {
                     is Reference.Borrowed -> {
@@ -1918,7 +1921,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeAny(visitor: V): Result<V
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeBool(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeBool(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -1927,7 +1930,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBool(visitor: V): Result<
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -1949,7 +1952,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBool(visitor: V): Result<
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }
                 visitor.visitBool(true)
@@ -1963,7 +1966,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBool(visitor: V): Result<
                         value2
                     }; is RustResult.Err -> {
                         val err2 = matchVal3.errValue()
-                        return Result.Result.Err(err2)
+                        return result.Result.Err(err2)
                     } }
                 }
                 visitor.visitBool(false)
@@ -1979,33 +1982,33 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBool(visitor: V): Result<
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeI8(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeI8(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeI16(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeI16(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeI32(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeI32(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeI64(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeI64(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeU8(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeU8(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeU16(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeU16(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeU32(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeU32(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeU64(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeU64(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeF32(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeF32(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeF64(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeF64(visitor: V): Result<Value> where V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeI128(visitor: V): Result<Value> where V : Visitor = this.doDeserializeI128(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeI128(visitor: V): Result<Value> where V : Visitor = this.doDeserializeI128(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeU128(visitor: V): Result<Value> where V : Visitor = this.doDeserializeU128(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeU128(visitor: V): Result<Value> where V : Visitor = this.doDeserializeU128(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeChar(visitor: V): Result<Value> where V : Visitor = this.deserializeStr(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeChar(visitor: V): Result<Value> where V : Visitor = this.deserializeStr(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeStr(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeStr(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -2014,7 +2017,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeStr(visitor: V): Result<V
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -2037,7 +2040,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeStr(visitor: V): Result<V
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }) {
                     is Reference.Borrowed -> {
@@ -2061,7 +2064,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeStr(visitor: V): Result<V
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeString(visitor: V): Result<Value> where V : Visitor = this.deserializeStr(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeString(visitor: V): Result<Value> where V : Visitor = this.deserializeStr(visitor)
 
 /**
  * Parses a JSON string as bytes. Note that this function does not check
@@ -2140,7 +2143,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeString(visitor: V): Resul
  * return Result.Ok<Unit, Error>(Unit)
  * ```
  */
-public fun <R : Read<*>, V> Deserializer<R>.deserializeBytes(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeBytes(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -2149,7 +2152,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBytes(visitor: V): Result
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -2172,7 +2175,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBytes(visitor: V): Result
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }) {
                     is Reference.Borrowed -> {
@@ -2197,12 +2200,12 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeBytes(visitor: V): Result
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeByteBuf(visitor: V): Result<Value> where V : Visitor = this.deserializeBytes(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeByteBuf(visitor: V): Result<Value> where V : Visitor = this.deserializeBytes(visitor)
 
 /**
  * Parses a `null` as a None, and any other values as a `Some(...)`.
  */
-public fun <R : Read<*>, V> Deserializer<R>.deserializeOption(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeOption(visitor: V): Result<Value> where V : Visitor {
     return when (run {
         val matchVal = this.parseWhitespace()
         when (matchVal) { is RustResult.Ok -> {
@@ -2210,7 +2213,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeOption(visitor: V): Resul
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         110u.toUByte() -> {
@@ -2222,7 +2225,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeOption(visitor: V): Resul
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal2.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             }
             visitor.visitNone()
@@ -2231,7 +2234,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeOption(visitor: V): Resul
     }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeUnit(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeUnit(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -2240,7 +2243,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeUnit(visitor: V): Result<
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -2262,7 +2265,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeUnit(visitor: V): Result<
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }
                 visitor.visitUnit()
@@ -2278,14 +2281,14 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeUnit(visitor: V): Result<
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeUnitStruct(name: String, visitor: V): Result<Value> where V : Visitor = this.deserializeUnit(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeUnitStruct(name: String, visitor: V): Result<Value> where V : Visitor = this.deserializeUnit(visitor)
 
 /**
  * Parses a newtype struct as the underlying value.
  */
-public fun <R : Read<*>, V> Deserializer<R>.deserializeNewtypeStruct(name: String, visitor: V): Result<Value> where V : Visitor = visitor.visitNewtypeStruct(this)
+public fun <R : Read, V> Deserializer<R>.deserializeNewtypeStruct(name: String, visitor: V): Result<Value> where V : Visitor = visitor.visitNewtypeStruct(this)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeSeq(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeSeq(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -2294,7 +2297,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeSeq(visitor: V): Result<V
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -2348,11 +2351,11 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeSeq(visitor: V): Result<V
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeTuple(len: Int, visitor: V): Result<Value> where V : Visitor = this.deserializeSeq(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeTuple(len: Int, visitor: V): Result<Value> where V : Visitor = this.deserializeSeq(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeTupleStruct(name: String, len: Int, visitor: V): Result<Value> where V : Visitor = this.deserializeSeq(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeTupleStruct(name: String, len: Int, visitor: V): Result<Value> where V : Visitor = this.deserializeSeq(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeMap(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeMap(visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -2361,7 +2364,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeMap(visitor: V): Result<V
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -2415,7 +2418,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeMap(visitor: V): Result<V
     } }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeStruct(name: String, fields: List<String>, visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeStruct(name: String, fields: List<String>, visitor: V): Result<Value> where V : Visitor {
     val peek =
         when (val matchVal1 = run {
             val matchVal = this.parseWhitespace()
@@ -2424,7 +2427,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeStruct(name: String, fiel
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -2512,7 +2515,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeStruct(name: String, fiel
  * Parses an enum as an object like `( "$KEY": $ VALUE )`, where $VALUE is either a straight
  * value, a `[..]`, or a `( .. )`.
  */
-public fun <R : Read<*>, V> Deserializer<R>.deserializeEnum(name: String, variants: List<String>, visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeEnum(name: String, variants: List<String>, visitor: V): Result<Value> where V : Visitor {
     return run {
         val matchVal1 = run {
         val matchVal = this.parseWhitespace()
@@ -2521,7 +2524,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeEnum(name: String, varian
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
         when {
@@ -2543,7 +2546,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeEnum(name: String, varian
                         value1
                     }; is RustResult.Err -> {
                         val err1 = ret.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 run {
                     val matchVal3 = run {
@@ -2553,7 +2556,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeEnum(name: String, varian
                         value3
                     }; is RustResult.Err -> {
                         val err2 = matchVal2.errValue()
-                        return Result.Result.Err(err2)
+                        return result.Result.Err(err2)
                     } }
                 }
                     when {
@@ -2573,9 +2576,9 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeEnum(name: String, varian
     }
 }
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeIdentifier(visitor: V): Result<Value> where V : Visitor = this.deserializeStr(visitor)
+public fun <R : Read, V> Deserializer<R>.deserializeIdentifier(visitor: V): Result<Value> where V : Visitor = this.deserializeStr(visitor)
 
-public fun <R : Read<*>, V> Deserializer<R>.deserializeIgnoredAny(visitor: V): Result<Value> where V : Visitor {
+public fun <R : Read, V> Deserializer<R>.deserializeIgnoredAny(visitor: V): Result<Value> where V : Visitor {
     run {
         val matchVal = this.ignoreValue()
         when (matchVal) { is RustResult.Ok -> {
@@ -2583,7 +2586,7 @@ public fun <R : Read<*>, V> Deserializer<R>.deserializeIgnoredAny(visitor: V): R
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
     return visitor.visitUnit()
@@ -2598,8 +2601,8 @@ public open class SeqAccess<R>(
     }
 }
 
-public fun <R : Read<*>, T> SeqAccess<R>.nextElementSeed(seed: T): Result<Value?> where T : DeserializeSeed {
-    fun <R : Read<*>> hasNextElement(seq: SeqAccess<R>): Result<Boolean> {
+public fun <R : Read, T> SeqAccess<R>.nextElementSeed(seed: T): Result<Value?> where T : DeserializeSeed {
+    fun <R : Read> hasNextElement(seq: SeqAccess<R>): Result<Boolean> {
         val peek =
             when (val matchVal1 = run {
                 val matchVal = seq.de.parseWhitespace()
@@ -2608,7 +2611,7 @@ public fun <R : Read<*>, T> SeqAccess<R>.nextElementSeed(seed: T): Result<Value?
                     value
                 }; is RustResult.Err -> {
                     val err = matchVal.errValue()
-                    return Result.Result.Err(err)
+                    return result.Result.Err(err)
                 } }
             }) {
                 null -> {
@@ -2634,7 +2637,7 @@ public fun <R : Read<*>, T> SeqAccess<R>.nextElementSeed(seed: T): Result<Value?
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal2.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             }
                 when {
@@ -2654,7 +2657,7 @@ public fun <R : Read<*>, T> SeqAccess<R>.nextElementSeed(seed: T): Result<Value?
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         RustResult.Ok<Value?, Error>(run {
@@ -2664,7 +2667,7 @@ public fun <R : Read<*>, T> SeqAccess<R>.nextElementSeed(seed: T): Result<Value?
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal1.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         })
     } else {
@@ -2681,8 +2684,8 @@ public open class MapAccess<R>(
     }
 }
 
-public fun <R : Read<*>, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> where K : DeserializeSeed {
-    fun <R : Read<*>> hasNextKey(map: MapAccess<R>): Result<Boolean> {
+public fun <R : Read, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> where K : DeserializeSeed {
+    fun <R : Read> hasNextKey(map: MapAccess<R>): Result<Boolean> {
         val peek =
             when (val matchVal1 = run {
                 val matchVal = map.de.parseWhitespace()
@@ -2691,7 +2694,7 @@ public fun <R : Read<*>, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> wh
                     value
                 }; is RustResult.Err -> {
                     val err = matchVal.errValue()
-                    return Result.Result.Err(err)
+                    return result.Result.Err(err)
                 } }
             }) {
                 null -> {
@@ -2721,7 +2724,7 @@ public fun <R : Read<*>, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> wh
                     value1
                 }; is RustResult.Err -> {
                     val err1 = matchVal2.errValue()
-                    return Result.Result.Err(err1)
+                    return result.Result.Err(err1)
                 } }
             }
                 when {
@@ -2742,7 +2745,7 @@ public fun <R : Read<*>, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> wh
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         RustResult.Ok<Value?, Error>(run {
@@ -2752,7 +2755,7 @@ public fun <R : Read<*>, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> wh
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal1.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         })
     } else {
@@ -2760,7 +2763,7 @@ public fun <R : Read<*>, K> MapAccess<R>.nextKeySeed(seed: K): Result<Value?> wh
     }
 }
 
-public fun <R : Read<*>, V> MapAccess<R>.nextValueSeed(seed: V): Result<Value> where V : DeserializeSeed {
+public fun <R : Read, V> MapAccess<R>.nextValueSeed(seed: V): Result<Value> where V : DeserializeSeed {
     run {
         val matchVal = this.de.parseObjectColon()
         when (matchVal) { is RustResult.Ok -> {
@@ -2768,7 +2771,7 @@ public fun <R : Read<*>, V> MapAccess<R>.nextValueSeed(seed: V): Result<Value> w
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }
     return seed.deserialize(this.de)
@@ -2782,7 +2785,7 @@ public open class VariantAccess<R>(
     }
 }
 
-public fun <R : Read<*>, V> VariantAccess<R>.variantSeed(seed: V): Result<Pair<Value, VariantAccess<R>>> where V : DeserializeSeed {
+public fun <R : Read, V> VariantAccess<R>.variantSeed(seed: V): Result<Pair<Value, VariantAccess<R>>> where V : DeserializeSeed {
     val value1 =
         run {
             val matchVal = seed.deserialize(this.de)
@@ -2791,7 +2794,7 @@ public fun <R : Read<*>, V> VariantAccess<R>.variantSeed(seed: V): Result<Pair<V
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }
     run {
@@ -2801,19 +2804,19 @@ public fun <R : Read<*>, V> VariantAccess<R>.variantSeed(seed: V): Result<Pair<V
             value2
         }; is RustResult.Err -> {
             val err1 = matchVal1.errValue()
-            return Result.Result.Err(err1)
+            return result.Result.Err(err1)
         } }
     }
     return RustResult.Ok<Pair<Value, VariantAccess<R>>, Error>(Pair(value1, this))
 }
 
-public fun <R : Read<*>> VariantAccess<R>.unitVariant(): Result<Unit> = Deserialize.deserialize(this.de)
+public fun <R : Read> VariantAccess<R>.unitVariant(): Result<Unit> = Deserialize.deserialize(this.de)
 
-public fun <R : Read<*>, T> VariantAccess<R>.newtypeVariantSeed(seed: T): Result<Value> where T : DeserializeSeed = seed.deserialize(this.de)
+public fun <R : Read, T> VariantAccess<R>.newtypeVariantSeed(seed: T): Result<Value> where T : DeserializeSeed = seed.deserialize(this.de)
 
-public fun <R : Read<*>, V> VariantAccess<R>.tupleVariant(len: Int, visitor: V): Result<Value> where V : Visitor = this.de.deserializeSeq(visitor)
+public fun <R : Read, V> VariantAccess<R>.tupleVariant(len: Int, visitor: V): Result<Value> where V : Visitor = this.de.deserializeSeq(visitor)
 
-public fun <R : Read<*>, V> VariantAccess<R>.structVariant(fields: List<String>, visitor: V): Result<Value> where V : Visitor = this.de.deserializeStruct("", fields, visitor)
+public fun <R : Read, V> VariantAccess<R>.structVariant(fields: List<String>, visitor: V): Result<Value> where V : Visitor = this.de.deserializeStruct("", fields, visitor)
 
 public open class UnitVariantAccess<R>(
     public var de: Deserializer<R>,
@@ -2823,7 +2826,7 @@ public open class UnitVariantAccess<R>(
     }
 }
 
-public fun <R : Read<*>, V> UnitVariantAccess<R>.variantSeed(seed: V): Result<Pair<Value, UnitVariantAccess<R>>> where V : DeserializeSeed {
+public fun <R : Read, V> UnitVariantAccess<R>.variantSeed(seed: V): Result<Pair<Value, UnitVariantAccess<R>>> where V : DeserializeSeed {
     val variant =
         run {
             val matchVal = seed.deserialize(this.de)
@@ -2832,19 +2835,19 @@ public fun <R : Read<*>, V> UnitVariantAccess<R>.variantSeed(seed: V): Result<Pa
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }
     return RustResult.Ok<Pair<Value, UnitVariantAccess<R>>, Error>(Pair(variant, this))
 }
 
-public fun <R : Read<*>> UnitVariantAccess<R>.unitVariant(): Result<Unit> = RustResult.Ok<Unit, Error>(Unit)
+public fun <R : Read> UnitVariantAccess<R>.unitVariant(): Result<Unit> = RustResult.Ok<Unit, Error>(Unit)
 
-public fun <R : Read<*>, T> UnitVariantAccess<R>.newtypeVariantSeed(seed: T): Result<Value> where T : DeserializeSeed = RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.UnitVariant, "newtype variant"))
+public fun <R : Read, T> UnitVariantAccess<R>.newtypeVariantSeed(seed: T): Result<Value> where T : DeserializeSeed = RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.UnitVariant, "newtype variant"))
 
-public fun <R : Read<*>, V> UnitVariantAccess<R>.tupleVariant(len: Int, visitor: V): Result<Value> where V : Visitor = RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.UnitVariant, "tuple variant"))
+public fun <R : Read, V> UnitVariantAccess<R>.tupleVariant(len: Int, visitor: V): Result<Value> where V : Visitor = RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.UnitVariant, "tuple variant"))
 
-public fun <R : Read<*>, V> UnitVariantAccess<R>.structVariant(fields: List<String>, visitor: V): Result<Value> where V : Visitor = RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.UnitVariant, "struct variant"))
+public fun <R : Read, V> UnitVariantAccess<R>.structVariant(fields: List<String>, visitor: V): Result<Value> where V : Visitor = RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.UnitVariant, "struct variant"))
 
 /**
  * Only deserialize from this after peeking a '"' byte! Otherwise it may
@@ -2856,7 +2859,7 @@ public open class MapKey<R>(
     public companion object
 }
 
-public fun <R, V> MapKey<R>.deserializeNumber(visitor: V): Result<Value> where R : Read<*>, V : Visitor {
+public fun <R, V> MapKey<R>.deserializeNumber(visitor: V): Result<Value> where R : Read, V : Visitor {
     this.de.eatChar()
     when (run {
         val matchVal = this.de.peek()
@@ -2865,7 +2868,7 @@ public fun <R, V> MapKey<R>.deserializeNumber(visitor: V): Result<Value> where R
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         in 48u.toUByte()..57u.toUByte(), 45u.toUByte() -> {}
@@ -2879,7 +2882,7 @@ public fun <R, V> MapKey<R>.deserializeNumber(visitor: V): Result<Value> where R
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal2.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }
     when (run {
@@ -2889,7 +2892,7 @@ public fun <R, V> MapKey<R>.deserializeNumber(visitor: V): Result<Value> where R
             value3
         }; is RustResult.Err -> {
             val err2 = matchVal3.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         34u.toUByte() -> this.de.eatChar()
@@ -2898,7 +2901,7 @@ public fun <R, V> MapKey<R>.deserializeNumber(visitor: V): Result<Value> where R
     return RustResult.Ok<Value, Error>(value2)
 }
 
-public fun <R, V> MapKey<R>.deserializeAny(visitor: V): Result<Value> where R : Read<*>, V : Visitor {
+public fun <R, V> MapKey<R>.deserializeAny(visitor: V): Result<Value> where R : Read, V : Visitor {
     this.de.eatChar()
     this.de.scratch.clear()
     return when (val matchVal1 = run {
@@ -2908,7 +2911,7 @@ public fun <R, V> MapKey<R>.deserializeAny(visitor: V): Result<Value> where R : 
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         is Reference.Borrowed -> {
@@ -2922,15 +2925,15 @@ public fun <R, V> MapKey<R>.deserializeAny(visitor: V): Result<Value> where R : 
     }
 }
 
-public fun <R, V> MapKey<R>.deserializeI8(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeI8(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeI16(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeI16(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeI32(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeI32(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeI64(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeI64(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeI128(visitor: V): Result<Value> where R : Read<*>, V : Visitor {
+public fun <R, V> MapKey<R>.deserializeI128(visitor: V): Result<Value> where R : Read, V : Visitor {
     this.de.eatChar()
     when (run {
         val matchVal = this.de.peek()
@@ -2939,7 +2942,7 @@ public fun <R, V> MapKey<R>.deserializeI128(visitor: V): Result<Value> where R :
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         in 48u.toUByte()..57u.toUByte(), 45u.toUByte() -> {}
@@ -2953,7 +2956,7 @@ public fun <R, V> MapKey<R>.deserializeI128(visitor: V): Result<Value> where R :
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal2.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }
     when (run {
@@ -2963,7 +2966,7 @@ public fun <R, V> MapKey<R>.deserializeI128(visitor: V): Result<Value> where R :
             value3
         }; is RustResult.Err -> {
             val err2 = matchVal3.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         34u.toUByte() -> this.de.eatChar()
@@ -2972,15 +2975,15 @@ public fun <R, V> MapKey<R>.deserializeI128(visitor: V): Result<Value> where R :
     return RustResult.Ok<Value, Error>(value2)
 }
 
-public fun <R, V> MapKey<R>.deserializeU8(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeU8(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeU16(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeU16(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeU32(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeU32(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeU64(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeU64(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeU128(visitor: V): Result<Value> where R : Read<*>, V : Visitor {
+public fun <R, V> MapKey<R>.deserializeU128(visitor: V): Result<Value> where R : Read, V : Visitor {
     this.de.eatChar()
     when (run {
         val matchVal = this.de.peek()
@@ -2989,7 +2992,7 @@ public fun <R, V> MapKey<R>.deserializeU128(visitor: V): Result<Value> where R :
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         in 48u.toUByte()..57u.toUByte(), 45u.toUByte() -> {}
@@ -3003,7 +3006,7 @@ public fun <R, V> MapKey<R>.deserializeU128(visitor: V): Result<Value> where R :
                 value1
             }; is RustResult.Err -> {
                 val err1 = matchVal2.errValue()
-                return Result.Result.Err(err1)
+                return result.Result.Err(err1)
             } }
         }
     when (run {
@@ -3013,7 +3016,7 @@ public fun <R, V> MapKey<R>.deserializeU128(visitor: V): Result<Value> where R :
             value3
         }; is RustResult.Err -> {
             val err2 = matchVal3.errValue()
-            return Result.Result.Err(err2)
+            return result.Result.Err(err2)
         } }
     }) {
         34u.toUByte() -> this.de.eatChar()
@@ -3022,11 +3025,11 @@ public fun <R, V> MapKey<R>.deserializeU128(visitor: V): Result<Value> where R :
     return RustResult.Ok<Value, Error>(value2)
 }
 
-public fun <R, V> MapKey<R>.deserializeF32(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeF32(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeF64(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.deserializeNumber(visitor)
+public fun <R, V> MapKey<R>.deserializeF64(visitor: V): Result<Value> where R : Read, V : Visitor = this.deserializeNumber(visitor)
 
-public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R : Read<*>, V : Visitor {
+public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R : Read, V : Visitor {
     this.de.eatChar()
     val peek =
         when (val matchVal1 = run {
@@ -3036,7 +3039,7 @@ public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R :
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }) {
             null -> {
@@ -3057,7 +3060,7 @@ public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R :
                         value1
                     }; is RustResult.Err -> {
                         val err1 = matchVal2.errValue()
-                        return Result.Result.Err(err1)
+                        return result.Result.Err(err1)
                     } }
                 }
                 visitor.visitBool(true)
@@ -3070,7 +3073,7 @@ public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R :
                         value2
                     }; is RustResult.Err -> {
                         val err2 = matchVal3.errValue()
-                        return Result.Result.Err(err2)
+                        return result.Result.Err(err2)
                     } }
                 }
                 visitor.visitBool(false)
@@ -3085,7 +3088,7 @@ public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R :
                             value3
                         }; is RustResult.Err -> {
                             val err3 = matchVal4.errValue()
-                            return Result.Result.Err(err3)
+                            return result.Result.Err(err3)
                         } }
                     }
                 RustResult.Err<Value, Error>(io.github.kotlinmania.serdecore.de.Error.invalidType(Unexpected.Str(s), visitor))
@@ -3100,64 +3103,64 @@ public fun <R, V> MapKey<R>.deserializeBool(visitor: V): Result<Value> where R :
     } }
 }
 
-public fun <R, V> MapKey<R>.deserializeOption(visitor: V): Result<Value> where R : Read<*>, V : Visitor {
+public fun <R, V> MapKey<R>.deserializeOption(visitor: V): Result<Value> where R : Read, V : Visitor {
     // Map keys cannot be null.
     return visitor.visitSome(this)
 }
 
-public fun <R, V> MapKey<R>.deserializeNewtypeStruct(name: String, visitor: V): Result<Value> where R : Read<*>, V : Visitor = visitor.visitNewtypeStruct(this)
+public fun <R, V> MapKey<R>.deserializeNewtypeStruct(name: String, visitor: V): Result<Value> where R : Read, V : Visitor = visitor.visitNewtypeStruct(this)
 
-public fun <R, V> MapKey<R>.deserializeEnum(name: String, variants: List<String>, visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.de.deserializeEnum(name.asStr(), variants, visitor)
+public fun <R, V> MapKey<R>.deserializeEnum(name: String, variants: List<String>, visitor: V): Result<Value> where R : Read, V : Visitor = this.de.deserializeEnum(name, variants, visitor)
 
-public fun <R, V> MapKey<R>.deserializeBytes(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.de.deserializeBytes(visitor)
+public fun <R, V> MapKey<R>.deserializeBytes(visitor: V): Result<Value> where R : Read, V : Visitor = this.de.deserializeBytes(visitor)
 
-public fun <R, V> MapKey<R>.deserializeByteBuf(visitor: V): Result<Value> where R : Read<*>, V : Visitor = this.de.deserializeBytes(visitor)
+public fun <R, V> MapKey<R>.deserializeByteBuf(visitor: V): Result<Value> where R : Read, V : Visitor = this.de.deserializeBytes(visitor)
 
-public fun <R, V : Visitor> MapKey<R>.deserializeChar(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeChar(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeStr(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeStr(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeString(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeString(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeUnit(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeUnit(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeUnitStruct(name: String, visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeUnitStruct(name: String, visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeSeq(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeSeq(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeTuple(len: Int, visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeTuple(len: Int, visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeTupleStruct(name: String, len: Int, visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeTupleStruct(name: String, len: Int, visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeMap(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeMap(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeStruct(name: String, fields: List<String>, visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeStruct(name: String, fields: List<String>, visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeIdentifier(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeIdentifier(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
-public fun <R, V : Visitor> MapKey<R>.deserializeIgnoredAny(visitor: V): Result<Any?, Error> where R : Read<*> {
+public fun <R, V : Visitor> MapKey<R>.deserializeIgnoredAny(visitor: V): Result<Any?, Error> where R : Read {
     return this.deserializeAny(visitor)
 }
 
@@ -3220,7 +3223,7 @@ public open class StreamDeserializer<R, T> internal constructor(
          *   - Deserializer.fromSlice(...).intoIter()
          *   - Deserializer.fromReader(...).intoIter()
          */
-        public fun <R, T> new(read: R): StreamDeserializer<R, T> where R : Read<*>, T : Deserialize {
+        public fun <R, T> new(read: R): StreamDeserializer<R, T> where R : Read, T : Deserialize {
             val offset = read.byteOffset()
             return StreamDeserializer<R, T>(de = Deserializer.new(read), offset = offset, failed = false, output = PhantomData(), lifetime = PhantomData())
         }
@@ -3260,9 +3263,9 @@ public open class StreamDeserializer<R, T> internal constructor(
  *
  * [serde-rs/json#70]: https://github.com/serde-rs/json/issues/70
  */
-public fun <R, T> StreamDeserializer<R, T>.byteOffset(): Int where R : Read<*>, T : Deserialize = this.offset
+public fun <R, T> StreamDeserializer<R, T>.byteOffset(): Int where R : Read, T : Deserialize = this.offset
 
-public fun <R, T> StreamDeserializer<R, T>.peekEndOfValue(): Result<Unit> where R : Read<*>, T : Deserialize {
+public fun <R, T> StreamDeserializer<R, T>.peekEndOfValue(): Result<Unit> where R : Read, T : Deserialize {
     return when (run {
         val matchVal = this.de.peek()
         when (matchVal) { is RustResult.Ok -> {
@@ -3270,7 +3273,7 @@ public fun <R, T> StreamDeserializer<R, T>.peekEndOfValue(): Result<Unit> where 
             value
         }; is RustResult.Err -> {
             val err = matchVal.errValue()
-            return Result.Result.Err(err)
+            return result.Result.Err(err)
         } }
     }) {
         32u.toUByte(), 10u.toUByte(), 9u.toUByte(), 13u.toUByte(), 34u.toUByte(), 91u.toUByte(), 93u.toUByte(), 123u.toUByte(), 125u.toUByte(), 44u.toUByte(), 58u.toUByte() -> RustResult.Ok<Unit, Error>(Unit)
@@ -3282,7 +3285,7 @@ public fun <R, T> StreamDeserializer<R, T>.peekEndOfValue(): Result<Unit> where 
     }
 }
 
-public fun <R, T> StreamDeserializer<R, T>.next(shouldEarlyReturnIfFailedRFn: (Any?) -> Any?): Result<T>? where R : Read<*>, T : Deserialize {
+public fun <R, T> StreamDeserializer<R, T>.next(shouldEarlyReturnIfFailedRFn: (Any?) -> Any?): Result<T>? where R : Read, T : Deserialize {
     if (shouldEarlyReturnIfFailedRFn && this.failed) {
         return null
     }
@@ -3334,7 +3337,7 @@ public fun <R, T> StreamDeserializer<R, T>.next(shouldEarlyReturnIfFailedRFn: (A
 }
 
 // /////////////////////////////////////////////////////////////////////////
-internal fun <R, T> fromTrait(read: R): Result<T> where R : Read<*>, T : Deserialize {
+internal fun <R, T> fromTrait(read: R): Result<T> where R : Read, T : Deserialize {
     val de = Deserializer.new(read)
     val value1 =
         run {
@@ -3344,7 +3347,7 @@ internal fun <R, T> fromTrait(read: R): Result<T> where R : Read<*>, T : Deseria
                 value
             }; is RustResult.Err -> {
                 val err = matchVal.errValue()
-                return Result.Result.Err(err)
+                return result.Result.Err(err)
             } }
         }
     run {
@@ -3354,7 +3357,7 @@ internal fun <R, T> fromTrait(read: R): Result<T> where R : Read<*>, T : Deseria
             value2
         }; is RustResult.Err -> {
             val err1 = matchVal1.errValue()
-            return Result.Result.Err(err1)
+            return result.Result.Err(err1)
         } }
     }
     return RustResult.Ok<T, Error>(value1)
@@ -3420,4 +3423,4 @@ public fun <T> fromSlice(v: List<UByte>): Result<T> where T : Deserialize = from
  * the JSON map or some number is too big to fit in the expected primitive
  * type.
  */
-public fun <T> fromStr(s: String): Result<T> where T : Deserialize = fromTrait(StrRead.new(s.asStr()))
+public fun <T> fromStr(s: String): Result<T> where T : Deserialize = fromTrait(StrRead.new(s))

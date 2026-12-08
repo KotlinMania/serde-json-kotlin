@@ -23,17 +23,17 @@ internal fun eqBool(value: Value, other: Boolean): Boolean = value.asBool() == o
 
 internal fun eqStr(value: Value, other: String): Boolean = value.asStr() == other
 
-public fun Value.eq(other: String): Boolean = eqStr(this, other.asStr())
+public fun Value.eq(other: String): Boolean = eqStr(this, other)
 
-public fun Value.eqString(other: String): Boolean = eqStr(this, other.asStr())
+public fun Value.eqString(other: String): Boolean = eqStr(this, other)
 
-public fun String.eq(other: Value): Boolean = eqStr(other, this.asStr())
+public fun String.eq(other: Value): Boolean = eqStr(other, this)
 
-public fun String.eqValue(other: Value): Boolean = eqStr(other, this.asStr())
+public fun String.eqValue(other: Value): Boolean = eqStr(other, this)
 
-public fun Value.eq(other: RustAllocString): Boolean = eqStr(this, other.asStr().asStr())
+public fun Value.eq(other: RustAllocString): Boolean = eqStr(this, other.asStr())
 
-public fun RustAllocString.eq(other: Value): Boolean = eqStr(other, this.asStr().asStr())
+public fun RustAllocString.eq(other: Value): Boolean = eqStr(other, this.asStr())
 
 public fun Value.eq(other: Byte): Boolean = eqI64(this, other.toLong())
 
