@@ -1,4 +1,4 @@
-// port-lint: tests lexical/math.rs
+// port-lint: tests tests/lexical/math.rs
 package io.github.kotlinmania.serdejson.lexical
 
 import kotlin.test.Test
@@ -89,5 +89,45 @@ class LexicalMathTest {
         val x = Bigint(fromU32(intArrayOf(5)))
         x.imulSmall(7UL)
         assertEquals(fromU32(intArrayOf(35)), x.data)
+    }
+
+    @Test
+    fun testLargeIaddCarryPropagation() {
+        // (2^64 - 1) + (2^64 - 1) = 2^65 - 2 -> [ULong.MAX_VALUE - 1, 1UL]
+        val x = Bigint(mutableListOf(ULong.MAX_VALUE, 0UL))
+        val y = Bigint(mutableListOf(ULong.MAX_VALUE, 0UL))
+        x.iadd(y)
+        assertEquals(listOf(ULong.MAX_VALUE - 1UL, 1UL), x.data)
+
+        // Multi-limb carry chain: [MAX, MAX] + [1, MAX] = [0, MAX, 1]
+        val a = Bigint(mutableListOf(ULong.MAX_VALUE, ULong.MAX_VALUE))
+        val b = Bigint(mutableListOf(1UL, ULong.MAX_VALUE))
+        a.iadd(b)
+        assertEquals(listOf(0UL, ULong.MAX_VALUE, 1UL), a.data)
+    }
+
+    @Test
+    fun testLargeIsubBorrowPropagation() {
+        // [0, 1] - [1, 0] = [MAX]
+        val x = Bigint(mutableListOf(0UL, 1UL))
+        val y = Bigint(mutableListOf(1UL, 0UL))
+        x.isub(y)
+        assertEquals(listOf(ULong.MAX_VALUE), x.data)
+
+        // [0, 0, 1] - [1, MAX] = [MAX, 0] -> normalized [MAX]
+        val a = Bigint(mutableListOf(0UL, 0UL, 1UL))
+        val b = Bigint(mutableListOf(1UL, ULong.MAX_VALUE))
+        a.isub(b)
+        assertEquals(listOf(ULong.MAX_VALUE), a.data)
+    }
+
+    @Test
+    fun testHi64ThreeLimbsNonzeroLowerLimb() {
+        // 3 limbs where only limb[0] is non-zero and top limb has MSB set:
+        // hi64 must report nonzero=true because limb[0] is below the top 2 limbs.
+        val x = Bigint(mutableListOf(1UL, 0UL, 1UL shl 63))
+        val (hi, nonzero) = x.hi64()
+        assertEquals(1UL shl 63, hi)
+        assertTrue(nonzero)
     }
 }

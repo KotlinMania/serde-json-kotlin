@@ -12,12 +12,12 @@ package io.github.kotlinmania.serdejson
  * This interface is sealed and cannot be implemented for types outside of
  * serde-json.
  */
-sealed interface Index {
+sealed class Index {
     /** Return null if the key is not already in the array or object. */
-    fun indexInto(v: Value): Value?
+    abstract fun indexInto(v: Value): Value?
 
     /** Return null if the key is not already in the array or object. */
-    fun indexIntoMut(v: Value): Value?
+    abstract fun indexIntoMut(v: Value): Value?
 
     /**
      * Panic if array index out of bounds. If key is not already in the object,
@@ -25,13 +25,13 @@ sealed interface Index {
      * indexed into, except if Value is null then it can be treated as an empty
      * object.
      */
-    fun indexOrInsert(v: Value): Value
+    abstract fun indexOrInsert(v: Value): Value
 }
 
 /** Index by integer position into a [Value.Array]. */
 class IntIndex(
     private val index: Int,
-) : Index {
+) : Index() {
     override fun indexInto(v: Value): Value? =
         when (v) {
             is Value.Array -> v.value.getOrNull(index)
@@ -64,7 +64,7 @@ class IntIndex(
 /** Index by string key into a [Value.Object]. */
 class StrIndex(
     private val key: String,
-) : Index {
+) : Index() {
     override fun indexInto(v: Value): Value? =
         when (v) {
             is Value.Object -> v.value.get(key)
@@ -104,7 +104,7 @@ class StrIndex(
 /** Index by string key into a [Value.Object]. */
 class StringIndex(
     private val key: String,
-) : Index {
+) : Index() {
     override fun indexInto(v: Value): Value? = StrIndex(key).indexInto(v)
 
     override fun indexIntoMut(v: Value): Value? = StrIndex(key).indexIntoMut(v)
@@ -115,7 +115,7 @@ class StringIndex(
 /** Reference index forwarding to underlying [Index]. */
 class RefIndex<T : Index>(
     private val target: T,
-) : Index {
+) : Index() {
     override fun indexInto(v: Value): Value? = target.indexInto(v)
 
     override fun indexIntoMut(v: Value): Value? = target.indexIntoMut(v)

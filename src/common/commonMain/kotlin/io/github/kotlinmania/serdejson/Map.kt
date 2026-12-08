@@ -11,7 +11,7 @@ import io.github.kotlinmania.serdecore.de.Visitor
 import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
 
-typealias MapImpl<K, V> = IndexMap<K, V>
+internal typealias MapImpl<K, V> = IndexMap<K, V>
 
 /**
  * Represents a JSON key/value type.
@@ -329,7 +329,7 @@ sealed class Entry {
     }
 }
 
-typealias VacantEntryImpl = io.github.kotlinmania.indexmap.map.VacantEntry<String, Value>
+internal typealias VacantEntryImpl = io.github.kotlinmania.indexmap.map.VacantEntry<String, Value>
 
 /** A vacant Entry. It is part of the [Entry] enum. */
 class VacantEntry internal constructor(
@@ -342,7 +342,7 @@ class VacantEntry internal constructor(
     fun insert(value: Value): Value = vacant.insert(value)
 }
 
-typealias OccupiedEntryImpl = io.github.kotlinmania.indexmap.map.OccupiedEntry<String, Value>
+internal typealias OccupiedEntryImpl = io.github.kotlinmania.indexmap.map.OccupiedEntry<String, Value>
 
 /** An occupied Entry. It is part of the [Entry] enum. */
 class OccupiedEntry internal constructor(

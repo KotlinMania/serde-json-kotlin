@@ -1,9 +1,8 @@
-// port-lint: tests ../tests/debug.rs
+// port-lint: tests tests/debug.rs
 package io.github.kotlinmania.serdejson
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 
 class DebugTest {
     @Test
@@ -48,8 +47,13 @@ class DebugTest {
 
     @Test
     fun testParseError() {
-        val err = fromStr("{0}")
-        assertEquals(true, err.isFailure)
+        val result = fromStr("{0}")
+        assertEquals(true, result.isFailure)
+        val err = result.error!!
+        assertEquals("key must be a string at line 1 column 2", err.message)
+        val parsed = JsonError.custom(err.message)
+        assertEquals(1, parsed.line())
+        assertEquals(2, parsed.column())
     }
 
     @Test
@@ -63,7 +67,20 @@ class DebugTest {
         map.insert("Number", Value.Number(JsonNumber.from(1)))
         map.insert("String", Value.Str("..."))
         val j = Value.Object(map)
-        val pretty = j.toPrettyString()
-        assertNotNull(pretty)
+        val expected =
+            """
+            {
+              "Array": [
+                true
+              ],
+              "Bool": true,
+              "EmptyArray": [],
+              "EmptyObject": {},
+              "Null": null,
+              "Number": 1,
+              "String": "..."
+            }
+            """.trimIndent()
+        assertEquals(expected, j.toPrettyString())
     }
 }
