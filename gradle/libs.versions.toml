@@ -10,6 +10,7 @@ indexmapKotlin = "0.1.6"
 numTraitsKotlin = "0.1.0"
 androidxTestRunner = "1.7.0"
 rustLang = "0.3.5"
+btree = "0.2.4"
 
 [plugins]
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "androidKmp" }
@@ -25,6 +26,7 @@ indexmap-kotlin = { module = "io.github.kotlinmania:indexmap-kotlin", version.re
 num-traits-kotlin = { module = "io.github.kotlinmania:num-traits-kotlin", version.ref = "numTraitsKotlin" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 rust-lang-kotlin = { module = "io.github.kotlinmania:rust-lang-kotlin", version.ref = "rustLang" }
+btree-kotlin = { module = "io.github.kotlinmania:btree-kotlin", version.ref = "btree" }
 
 [bundles]
 serde-json-commonMain = [
@@ -32,4 +34,17 @@ serde-json-commonMain = [
   "serde-kotlin",
   "indexmap-kotlin",
   "num-traits-kotlin",
+  "btree-kotlin",
+]
+serde-json-kotlin-without-std-featureMain = [
+  "rust-lang-kotlin",
+]
+serde-json-kotlin-std-featureMain = [
+  "rust-lang-kotlin",
+]
+serde-json-kotlin-float-roundtrip-featureMain = [
+  "rust-lang-kotlin",
+]
+serde-json-kotlin-raw-value-featureMain = [
+  "rust-lang-kotlin",
 ]
